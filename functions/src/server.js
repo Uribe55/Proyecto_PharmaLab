@@ -14,8 +14,8 @@ function configuration(env) {
         !env.GOOGLE_APPLICATION_CREDENTIALS || env.FIRESTORE_EMULATOR_HOST ||
         env.FIREBASE_AUTH_EMULATOR_HOST || env.FUNCTIONS_EMULATOR) throw new Error("Configuración de producción incompatible.");
   } else if (projectId !== "demo-pharmalab" ||
-      !/^(127\.0\.0\.1|localhost):8080$/.test(env.FIRESTORE_EMULATOR_HOST || "") ||
-      !/^(127\.0\.0\.1|localhost):9099$/.test(env.FIREBASE_AUTH_EMULATOR_HOST || "") ||
+      !/^(127\.0\.0\.1|localhost):(8080|8085)$/.test(env.FIRESTORE_EMULATOR_HOST || "") ||
+      !/^(127\.0\.0\.1|localhost):(9099|9098)$/.test(env.FIREBASE_AUTH_EMULATOR_HOST || "") ||
       env.GOOGLE_APPLICATION_CREDENTIALS) throw new Error("Las pruebas requieren ambos emuladores demo y ninguna credencial real.");
   const port = Number(env.PORT || 3000), limit = Number(env.RATE_LIMIT_PER_MINUTE || 60);
   if (!Number.isInteger(port) || port < 1 || port > 65535 || !Number.isInteger(limit) || limit < 1 || limit > 600) throw new Error("Puerto o límite inválido.");

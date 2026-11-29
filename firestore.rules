@@ -368,21 +368,91 @@ service cloud.firestore {
     // 3. CATALOGO Y STOCK
     // ============================================
 
+
+    function inventoryCollection(kind) { return kind == 'lotes' ? 'lotes_productos' : kind; }
+    function inventoryNumbered(kind, prefix, id) {
+      let before = get(/databases/$(database)/documents/configuracion/$("contadores_" + kind)).data;
+      let after = getAfter(/databases/$(database)/documents/configuracion/$("contadores_" + kind)).data;
+      return before.ultimo_numero is int && before.ultimo_numero >= 0
+        && before.ultimo_id == commercialCode(prefix, before.ultimo_numero)
+        && after.ultimo_numero == before.ultimo_numero + 1
+        && after.ultimo_id == id && id == commercialCode(prefix, after.ultimo_numero);
+    }
+    match /configuracion/{inventoryCounter} {
+      allow get: if activeAdmin() && inventoryCounter in ['contadores_productos', 'contadores_categorias', 'contadores_lotes'];
+      allow update: if activeAdmin() && inventoryCounter in ['contadores_productos', 'contadores_categorias', 'contadores_lotes']
+        && (inventoryCounter == 'contadores_categorias' ? request.resource.data.keys().hasOnly(['ultimo_id', 'ultimo_numero', 'revision']) : request.resource.data.keys().hasOnly(['ultimo_id', 'ultimo_numero']))
+        && request.resource.data.ultimo_numero is int && request.resource.data.ultimo_numero < 1000000000
+        && inventoryNumbered(inventoryCounter == 'contadores_productos' ? 'productos' : inventoryCounter == 'contadores_categorias' ? 'categorias' : 'lotes',
+          inventoryCounter == 'contadores_productos' ? 'PROD' : inventoryCounter == 'contadores_categorias' ? 'CAT' : 'LOTE', request.resource.data.ultimo_id)
+        && !exists(/databases/$(database)/documents/$(inventoryCounter == 'contadores_productos' ? 'productos' : inventoryCounter == 'contadores_categorias' ? 'categorias' : 'lotes_productos')/$(request.resource.data.ultimo_id))
+        && existsAfter(/databases/$(database)/documents/$(inventoryCounter == 'contadores_productos' ? 'productos' : inventoryCounter == 'contadores_categorias' ? 'categorias' : 'lotes_productos')/$(request.resource.data.ultimo_id));
+    }
+    match /configuracion/contadores_categorias {
+      allow update: if activeAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revision'])
+        && request.resource.data.revision == resource.data.get('revision', 0) + 1;
+    }
+    function validInventoryProduct() {
+      let d = request.resource.data;
+      return d.nombre is string && d.nombre.size() > 0 && d.precio is number && d.precio > 0
+        && d.estado is bool && d.get('unidad_por_envase', 1) is int && d.get('unidad_por_envase', 1) > 0
+        && d.presentacion is string && d.presentacion.size() > 0
+        && (d.estado == false || getAfter(/databases/$(database)/documents/categorias/$(d.categoria_id)).data.get('estado', true) == true);
+    }
+    function validInventoryAdjustment(lotId) {
+      let d = request.resource.data;
+      let m = getAfter(/databases/$(database)/documents/movimientos_inventario/$(d.ultimo_movimiento_id)).data;
+      return d.diff(resource.data).affectedKeys().hasOnly(['cantidad_disponible', 'ultimo_movimiento_id'])
+        && d.cantidad_disponible is int && d.cantidad_disponible >= 0
+        && !exists(/databases/$(database)/documents/movimientos_inventario/$(d.ultimo_movimiento_id))
+        && m.lote_id == lotId && m.producto_id == resource.data.producto_id
+        && m.antes == resource.data.cantidad_disponible && m.despues == d.cantidad_disponible
+        && m.cantidad == m.despues - m.antes && m.cantidad != 0;
+    }
+    match /movimientos_inventario/{movementId} {
+      allow get, list: if activeAdmin();
+      allow create: if activeAdmin() && request.resource.data.keys().hasOnly(['lote_id', 'producto_id', 'cantidad', 'antes', 'despues', 'motivo', 'usuario_id', 'fecha'])
+        && request.resource.data.usuario_id == request.auth.uid && request.resource.data.fecha == request.time
+        && request.resource.data.motivo is string && request.resource.data.motivo.size() > 0
+        && request.resource.data.cantidad is int && request.resource.data.antes is int && request.resource.data.despues is int
+        && request.resource.data.despues >= 0 && request.resource.data.cantidad != 0
+        && getAfter(/databases/$(database)/documents/lotes_productos/$(request.resource.data.lote_id)).data.ultimo_movimiento_id == movementId
+        && validMovementStock(request.resource.data);
+      allow update, delete: if false;
+    }
+    function validMovementStock(m) {
+      let before = exists(/databases/$(database)/documents/lotes_productos/$(m.lote_id)) ? get(/databases/$(database)/documents/lotes_productos/$(m.lote_id)).data : {'cantidad_disponible': 0, 'producto_id': m.producto_id};
+      let after = getAfter(/databases/$(database)/documents/lotes_productos/$(m.lote_id)).data;
+      return m.producto_id == before.producto_id && m.antes == before.cantidad_disponible
+        && m.despues == after.cantidad_disponible && m.cantidad == m.despues - m.antes;
+    }
+
     match /categorias/{categoriaId} {
       allow get, list: if activeClient() || activeStaff();
-      allow create, update, delete: if activeAdmin();
+      allow create: if activeAdmin() && inventoryNumbered('categorias', 'CAT', categoriaId);
+      allow update: if activeAdmin();
+      allow delete: if false;
     }
 
     match /productos/{productoId} {
       allow get, list: if (activeClient() && resource.data.get('estado', false) == true)
         || activeStaff();
-      allow create, update, delete: if activeAdmin();
+      allow create: if activeAdmin() && inventoryNumbered('productos', 'PROD', productoId) && validInventoryProduct();
+      allow update: if activeAdmin() && validInventoryProduct();
+      allow delete: if false;
     }
 
     match /lotes_productos/{loteId} {
       allow get, list: if activeClient() || activeStaff();
-      allow update: if validSparkLotDebit(loteId) || activeAdmin();
-      allow create, delete: if activeAdmin();
+      allow update: if validSparkLotDebit(loteId) || (activeAdmin() && validInventoryAdjustment(loteId));
+      allow create: if activeAdmin() && inventoryNumbered('lotes', 'LOTE', loteId)
+        && getAfter(/databases/$(database)/documents/movimientos_inventario/$(request.resource.data.ultimo_movimiento_id)).data.lote_id == loteId
+        && request.resource.data.cantidad_disponible is int && request.resource.data.cantidad_disponible > 0
+        && getAfter(/databases/$(database)/documents/productos/$(request.resource.data.producto_id)).data.estado == true
+        && (getAfter(/databases/$(database)/documents/productos/$(request.resource.data.producto_id)).data.get('requiere_vencimiento', false) == false
+          || request.resource.data.fecha_vencimiento is timestamp && request.resource.data.fecha_vencimiento > request.time);
+      allow delete: if false;
     }
 
     // ============================================

@@ -17,13 +17,16 @@ class CatalogRepository {
 
   Stream<List<CatalogCategory>> watchCategories() =>
       source.watchCategories().map((snapshot) {
-        final categories = snapshot.docs.map((doc) {
-          final name = _text(doc.data()['nombre']);
-          return CatalogCategory(
-            id: doc.id,
-            name: name.isEmpty ? doc.id : name,
-          );
-        }).toList();
+        final categories = snapshot.docs
+            .where((doc) => doc.data()['estado'] != false)
+            .map((doc) {
+              final name = _text(doc.data()['nombre']);
+              return CatalogCategory(
+                id: doc.id,
+                name: name.isEmpty ? doc.id : name,
+              );
+            })
+            .toList();
         categories.sort((a, b) => a.id.compareTo(b.id));
         return categories;
       });

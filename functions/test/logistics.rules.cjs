@@ -40,14 +40,12 @@ test('historial obligatorio',async()=>{await assign();await assertFails(transiti
 test('total inmutable',async()=>{await assign();await assertFails(transition('en_ruta','driver',{total:true}));});
 test('cantidades obligatorias',async()=>{await assign();await transition('en_ruta');await assertFails(transition('entregado','driver',{noDetail:true}));});
 
-test('integracion: permisos administrativos de catalogo conservados',async()=>{
+test('integracion: catalogo exige contadores y conserva documentos historicos',async()=>{
  const d=db('admin');
  for(const collectionName of ['productos','categorias','lotes_productos']){
-  const ref=doc(d,collectionName+'/INTEGRATION');
-  let b=writeBatch(d);b.set(ref,{estado:true,nombre:'Prueba',cantidad_disponible:10});await assertSucceeds(b.commit());
-  b=writeBatch(d);b.update(ref,{nombre:'Actualizado'});await assertSucceeds(b.commit());
-  b=writeBatch(d);b.delete(ref);await assertSucceeds(b.commit());
+  await assertFails(require('firebase/firestore').setDoc(doc(d,collectionName+'/INTEGRATION'),{estado:true,nombre:'Prueba',cantidad_disponible:10}));
  }
+ for(const p of ['productos/PROD001','lotes_productos/LOT001']) await assertFails(require('firebase/firestore').deleteDoc(doc(d,p)));
 });
 for(const role of ['client','seller','driver'])test('integracion: '+role+' no modifica catalogo ni stock libremente',async()=>{
  const d=db(role);

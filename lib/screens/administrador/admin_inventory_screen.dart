@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'admin_catalog_maintenance_screen.dart';
+
 import '../../models/dashboard_models.dart';
 import '../../models/product.dart';
 import '../../services/pharma_service.dart';
@@ -556,6 +558,20 @@ class _AdminInventoryScreenState extends State<AdminInventoryScreen> {
                 child: AppPageAppBar(
                   title: 'Inventario',
                   actions: [
+                    if (PharmaService.instance.usesFirebase)
+                      IconButton(
+                        tooltip: 'Administrar catálogo',
+                        icon: const Icon(Icons.edit_note),
+                        onPressed: () async {
+                          await Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) =>
+                                  const AdminCatalogMaintenanceScreen(),
+                            ),
+                          );
+                          if (mounted) await widget.viewModel.loadInventory();
+                        },
+                      ),
                     IconButton(
                       tooltip: 'Nuevo producto',
                       onPressed: _showCreateProduct,

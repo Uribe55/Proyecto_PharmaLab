@@ -12,8 +12,8 @@ const {confirmOrder, operationResult} = require("../src/orders");
 const {cancelOrder, assignOrder, transitionDelivery} = require("../src/order_actions");
 
 // No fallback a credenciales/base real. Todos los borrados de este test son del emulador demo.
-assert.match(process.env.FIRESTORE_EMULATOR_HOST || "", /^(127\.0\.0\.1|localhost):8080$/);
-assert.match(process.env.FIREBASE_AUTH_EMULATOR_HOST || "", /^(127\.0\.0\.1|localhost):9099$/);
+assert.match(process.env.FIRESTORE_EMULATOR_HOST || "", /^(127\.0\.0\.1|localhost):(8080|8085)$/);
+assert.match(process.env.FIREBASE_AUTH_EMULATOR_HOST || "", /^(127\.0\.0\.1|localhost):(9099|9098)$/);
 const projectId = "demo-pharmalab";
 const app = initializeApp({projectId});
 const db = getFirestore(app);
@@ -30,7 +30,7 @@ const orderCount = async () => (await db.collection("pedidos").get()).size;
 
 before(async () => {
   env = await initializeTestEnvironment({projectId,
-    firestore: {host: "127.0.0.1", port: 8080, rules: fs.readFileSync("../firestore.rules", "utf8")}});
+    firestore: {host: "127.0.0.1", port: Number(process.env.FIRESTORE_EMULATOR_HOST.split(':')[1]), rules: fs.readFileSync("../firestore.rules", "utf8")}});
 });
 beforeEach(async () => {
   await env.clearFirestore();
@@ -450,9 +450,9 @@ test("callable autenticado en emuladores confirma y recupera resultado", async (
   const clientApp = web.initializeApp({projectId, apiKey: "demo-key"}, "callable-test");
   try {
     const clientAuth = auth.getAuth(clientApp);
-    auth.connectAuthEmulator(clientAuth, "http://127.0.0.1:9099", {disableWarnings: true});
+    auth.connectAuthEmulator(clientAuth, 'http://' + process.env.FIREBASE_AUTH_EMULATOR_HOST, {disableWarnings: true});
     const fns = functions.getFunctions(clientApp);
-    functions.connectFunctionsEmulator(fns, "127.0.0.1", 5001);
+    functions.connectFunctionsEmulator(fns, "127.0.0.1", Number(process.env.PHARMALAB_FUNCTIONS_TEST_PORT || 5001));
     await assert.rejects(functions.httpsCallable(fns, "confirmOrder")(request()), {code: "functions/unauthenticated"});
     await auth.signInWithEmailAndPassword(clientAuth, "cliente@example.com", "pharmalab123");
     const result = (await functions.httpsCallable(fns, "confirmOrder")(request())).data;

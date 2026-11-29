@@ -3,8 +3,8 @@ const {initializeApp} = require("firebase-admin/app");
 const {getFirestore, Timestamp} = require("firebase-admin/firestore");
 const {getAuth} = require("firebase-admin/auth");
 // Nunca se ejecuta sobre el proyecto real. No borra datos, solo crea fixtures demo.
-if (process.env.FIRESTORE_EMULATOR_HOST !== "127.0.0.1:8080" ||
-    process.env.FIREBASE_AUTH_EMULATOR_HOST !== "127.0.0.1:9099") throw new Error("Requiere emuladores locales.");
+if (!/^127\.0\.0\.1:(8080|8085)$/.test(process.env.FIRESTORE_EMULATOR_HOST || '') ||
+    !/^127\.0\.0\.1:(9099|9098)$/.test(process.env.FIREBASE_AUTH_EMULATOR_HOST || '')) throw new Error("Requiere emuladores locales.");
 initializeApp({projectId: "demo-pharmalab"});
 (async () => {
   const db = getFirestore();

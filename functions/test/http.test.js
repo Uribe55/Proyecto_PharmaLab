@@ -9,8 +9,8 @@ const {initializeTestEnvironment, assertFails, assertSucceeds} = require("@fireb
 const {doc, setDoc, updateDoc, getDoc, writeBatch, serverTimestamp} = require("firebase/firestore");
 const {createServer} = require("../src/http_app");
 const {configuration} = require("../src/server");
-assert.match(process.env.FIRESTORE_EMULATOR_HOST || "", /^127\.0\.0\.1:8080$/);
-assert.match(process.env.FIREBASE_AUTH_EMULATOR_HOST || "", /^127\.0\.0\.1:9099$/);
+assert.match(process.env.FIRESTORE_EMULATOR_HOST || "", /^127\.0\.0\.1:(8080|8085)$/);
+assert.match(process.env.FIREBASE_AUTH_EMULATOR_HOST || "", /^127\.0\.0\.1:(9099|9098)$/);
 const projectId = "demo-pharmalab", app = initializeApp({projectId}, "http-test");
 const db = getFirestore(app), identities = {};
 let server, base, env;
@@ -23,10 +23,10 @@ async function call(path, role = "cliente", body, extra = {}) {
 const order = (operationId = "operation-http", quantity = 7) => ({operationId, addressId: "DIR001", notes: "",
   items: [{productId: "P1", quantity, expectedPriceCents: 1000}, {productId: "P2", quantity: 1, expectedPriceCents: 2000}]});
 before(async () => {
-  env = await initializeTestEnvironment({projectId, firestore: {host: "127.0.0.1", port: 8080,
+  env = await initializeTestEnvironment({projectId, firestore: {host: "127.0.0.1", port: Number(process.env.FIRESTORE_EMULATOR_HOST.split(':')[1]),
     rules: fs.readFileSync("../firestore.render.rules", "utf8")}});
   for (const role of ["cliente", "vendedor", "repartidor", "administrador", "otro", "otro_repartidor"]) {
-    const response = await fetch("http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=fake-key", {
+    const response = await fetch('http://' + process.env.FIREBASE_AUTH_EMULATOR_HOST + '/identitytoolkit.googleapis.com/v1/accounts:signUp?key=fake-key', {
       method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({returnSecureToken: true})});
     const data = await response.json();
     assert.ok(data.idToken);

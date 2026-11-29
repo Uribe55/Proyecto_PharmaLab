@@ -10,8 +10,8 @@ function emulatorOnly(request) {
   // Bloqueo deliberado: ni un dart-define ni desplegar por accidente habilitan producción.
   if (process.env.FUNCTIONS_EMULATOR !== "true" || !process.env.FIRESTORE_EMULATOR_HOST ||
       !process.env.FIREBASE_AUTH_EMULATOR_HOST || process.env.GCLOUD_PROJECT !== "demo-pharmalab" ||
-      !/^(127\.0\.0\.1|localhost):8080$/.test(process.env.FIRESTORE_EMULATOR_HOST) ||
-      !/^(127\.0\.0\.1|localhost):9099$/.test(process.env.FIREBASE_AUTH_EMULATOR_HOST)) {
+      !/^(127\.0\.0\.1|localhost):(8080|8085)$/.test(process.env.FIRESTORE_EMULATOR_HOST) ||
+      !/^(127\.0\.0\.1|localhost):(9099|9098)$/.test(process.env.FIREBASE_AUTH_EMULATOR_HOST)) {
     throw new HttpsError("failed-precondition", "Backend múltiple disponible solo en emuladores del proyecto demo-pharmalab.");
   }
   if (!request.auth) throw new HttpsError("unauthenticated", "Inicia sesión.");

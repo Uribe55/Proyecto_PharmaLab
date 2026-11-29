@@ -1,0 +1,13 @@
+﻿'use strict';
+const {spawnSync}=require('node:child_process');
+const path=require('node:path');
+if(process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:8085') throw new Error('Use only the isolated emulator on 8085.');
+process.env.npm_execpath ||= path.join(path.dirname(process.execPath),'node_modules','npm','bin','npm-cli.js');
+process.env.PHARMALAB_FUNCTIONS_TEST_PORT = '5002';
+const common={cwd:path.join(__dirname,'..'),stdio:'inherit'};
+let result=spawnSync(process.execPath,['--test','--test-concurrency=1','test/admin_inventory.rules.cjs','test/spark_checkout.rules.cjs','test/employees.rules.cjs','test/logistics.rules.cjs','test/client_tracking.rules.cjs','test/inventory.test.js','test/orders.test.js','test/http.test.js'],common);
+if(result.error) throw result.error;
+if(result.status!==0) process.exit(result.status||1);
+result=spawnSync(process.execPath,['--test','--test-concurrency=1','test/admin_inventory.rules.cjs','test/employees.rules.cjs'],{...common,env:{...process.env,INVENTORY_RENDER:'1',PHARMALAB_EMPLOYEE_RULES:'render'}});
+if(result.error) throw result.error;
+process.exit(result.status ?? 1);
