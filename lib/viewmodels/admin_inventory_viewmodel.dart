@@ -20,6 +20,8 @@ class AdminInventoryViewModel extends ChangeNotifier {
   bool get saving => _saving;
 
   String? get error => _error;
+  Future<Map<String, String>> loadCategories() =>
+      _service.inventoryCategories();
 
   Future<bool> createProduct({
     required String name,
@@ -31,6 +33,14 @@ class AdminInventoryViewModel extends ChangeNotifier {
     String description = '',
     String unitOfMeasure = 'Unidad',
     bool requiresExpiry = false,
+    String categoryId = '',
+    String code = '',
+    String concentration = '',
+    String material = '',
+    String size = '',
+    int unitsPerPackage = 1,
+    String lotCode = '',
+    DateTime? expiresAt,
   }) async {
     return _run(
       () => _service.createProduct(
@@ -43,6 +53,14 @@ class AdminInventoryViewModel extends ChangeNotifier {
         description: description,
         unitOfMeasure: unitOfMeasure,
         requiresExpiry: requiresExpiry,
+        categoryId: categoryId,
+        code: code,
+        concentration: concentration,
+        material: material,
+        size: size,
+        unitsPerPackage: unitsPerPackage,
+        lotCode: lotCode,
+        expiresAt: expiresAt,
       ),
     );
   }

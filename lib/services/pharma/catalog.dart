@@ -2,6 +2,15 @@ part of '../pharma_service.dart';
 
 /// Consultas del catálogo local de demostración.
 mixin _PharmaCatalog on _PharmaServiceState {
+  Future<Map<String, String>> inventoryCategories() async {
+    if (!usesFirebase) return {};
+    final snapshot = await _db.collection('categorias').get();
+    return {
+      for (final doc in snapshot.docs)
+        doc.id: (doc.data()['nombre'] ?? doc.id).toString(),
+    };
+  }
+
   List<Product> get products => List.unmodifiable(_products);
 
   List<Product> get featuredProducts =>
@@ -28,12 +37,32 @@ mixin _PharmaCatalog on _PharmaServiceState {
     String description = '',
     String unitOfMeasure = 'Unidad',
     bool requiresExpiry = false,
+    String categoryId = '',
+    String code = '',
+    String concentration = '',
+    String material = '',
+    String size = '',
+    int unitsPerPackage = 1,
+    String lotCode = '',
+    DateTime? expiresAt,
   }) async {
     if (!_isAdmin) return 'Solo un administrador puede dar de alta productos.';
     if (name.trim().isEmpty) return 'Ingresa el nombre del producto.';
     if (presentation.trim().isEmpty) return 'Ingresa la presentación.';
-    if (price <= 0) return 'El precio debe ser mayor que cero.';
+    if (!price.isFinite || price <= 0) {
+      return 'El precio debe ser mayor que cero.';
+    }
     if (stock < 0) return 'El stock inicial no puede ser negativo.';
+    if (unitsPerPackage <= 0) {
+      return 'Las unidades por envase deben ser mayores que cero.';
+    }
+    if (unitOfMeasure.trim().isEmpty) return 'Ingresa la unidad de venta.';
+    if (stock > 0 && requiresExpiry && expiresAt == null) {
+      return 'Ingresa el vencimiento del lote inicial.';
+    }
+    if (expiresAt != null && !expiresAt.isAfter(DateTime.now())) {
+      return 'El vencimiento debe ser una fecha futura.';
+    }
 
     if (!usesFirebase) {
       final product = Product(
@@ -47,6 +76,11 @@ mixin _PharmaCatalog on _PharmaServiceState {
         description: description.trim(),
         unitOfMeasure: unitOfMeasure.trim(),
         requiresExpiry: requiresExpiry,
+        code: code.trim(),
+        concentration: concentration.trim(),
+        material: material.trim(),
+        size: size.trim(),
+        unitsPerPackage: unitsPerPackage,
       );
       _products.insert(0, product);
       notifyListeners();
@@ -54,33 +88,50 @@ mixin _PharmaCatalog on _PharmaServiceState {
     }
 
     try {
-      final categoryId = await _resolveCategoryId(category);
-      final reference = await _db.collection('productos').add({
+      final resolvedCategoryId = categoryId.isEmpty
+          ? await _resolveCategoryId(category)
+          : categoryId;
+      final categoryDoc = await _db
+          .collection('categorias')
+          .doc(resolvedCategoryId)
+          .get();
+      if (!categoryDoc.exists) return 'La categoría seleccionada ya no existe.';
+      final resolvedCategoryName =
+          (categoryDoc.data()?['nombre'] ?? category.label).toString();
+      final reference = _db.collection('productos').doc();
+      final batch = _db.batch();
+      batch.set(reference, {
         'nombre': name.trim(),
-        'codigo': '',
+        'codigo': code.trim(),
+        'concentracion': concentration.trim(),
+        'material': material.trim(),
+        'talla': size.trim(),
         'marca': brand.trim(),
         'descripcion': description.trim(),
         'presentacion': presentation.trim(),
-        'categoria_id': categoryId,
-        'categoria': category.label,
+        'categoria_id': resolvedCategoryId,
+        'categoria': resolvedCategoryName,
         'precio': price,
         'stock': stock,
         'requiere_vencimiento': requiresExpiry,
         'destacado': false,
         'unidadMedida': unitOfMeasure.trim(),
-        'unidad_por_envase': 1,
+        'unidad_por_envase': unitsPerPackage,
         'estado': true,
       });
       if (stock > 0) {
-        await _db.collection('lotes_productos').add({
+        batch.set(_db.collection('lotes_productos').doc(), {
           'producto_id': reference.id,
           'producto_nombre': name.trim(),
-          'codigo_lote': 'INICIAL',
+          'codigo_lote': lotCode.trim().isEmpty ? 'INICIAL' : lotCode.trim(),
           'cantidad_disponible': stock,
-          'fecha_vencimiento': null,
+          'fecha_vencimiento': expiresAt == null
+              ? null
+              : Timestamp.fromDate(expiresAt),
           'estado': true,
         });
       }
+      await batch.commit();
       notifyListeners();
       return null;
     } on FirebaseException catch (e) {

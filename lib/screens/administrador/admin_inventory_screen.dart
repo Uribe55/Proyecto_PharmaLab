@@ -19,7 +19,7 @@ enum InventoryFilter { todos, agotados, bajo, vencidos, porVencer }
 
 /// Detalle de inventario, stock utilizable y vencimientos.
 ///
-/// Vista de solo lectura. El stock se toma de `lotes_productos` cuando hay
+/// El stock se toma de `lotes_productos` cuando hay
 /// Firestore; en modo local se muestra el stock del catálogo de demostración y
 /// se indica que no hay lotes ni vencimientos disponibles.
 class AdminInventoryScreen extends StatefulWidget {
@@ -54,7 +54,33 @@ class _AdminInventoryScreenState extends State<AdminInventoryScreen> {
         .showSnackBar(SnackBar(content: Text(message)));
   }
 
+  // El resultado de pop llega antes de terminar la animación. Esperar a que
+  // la ruta desaparezca evita liberar controladores aún usados por el diálogo.
+  Future<T?> _inventoryDialog<T>({
+    required BuildContext context,
+    required WidgetBuilder builder,
+  }) async {
+    final route = DialogRoute<T>(context: context, builder: builder);
+    final result = await Navigator.of(context, rootNavigator: true).push(route);
+    await route.completed;
+    return result;
+  }
+
   Future<void> _showCreateProduct() async {
+    Map<String, String> categories;
+    try {
+      categories = await _actions.loadCategories();
+    } catch (_) {
+      _showMessage('No se pudieron cargar las categorías. Revisa la conexión.');
+      return;
+    }
+    if (!mounted) return;
+    if (PharmaService.instance.usesFirebase && categories.isEmpty) {
+      _showMessage('Registra una categoría antes de crear productos.');
+      return;
+    }
+    String? categoryId = categories.keys.firstOrNull;
+    final formKey = GlobalKey<FormState>();
     final name = TextEditingController();
     final brand = TextEditingController();
     final presentation = TextEditingController();
@@ -62,105 +88,248 @@ class _AdminInventoryScreenState extends State<AdminInventoryScreen> {
     final stock = TextEditingController(text: '0');
     final unit = TextEditingController(text: 'Unidad');
     final description = TextEditingController();
+    final code = TextEditingController();
+    final concentration = TextEditingController();
+    final material = TextEditingController();
+    final size = TextEditingController();
+    final units = TextEditingController(text: '1');
+    final lot = TextEditingController();
+    DateTime? expiresAt;
     var category = ProductCategory.reactivosQuimicaSanguinea;
     var requiresExpiry = false;
 
-    final shouldSave = await showDialog<bool>(
+    final shouldSave = await _inventoryDialog<bool>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
           title: const Text('Nuevo producto'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AppTextField(
-                  label: 'Nombre',
-                  hint: 'Ej. TSH ELISA',
-                  controller: name,
-                  textCapitalization: TextCapitalization.words,
-                ),
-                const SizedBox(height: 10),
-                AppTextField(
-                  label: 'Marca',
-                  hint: 'Ej. Wiener Lab',
-                  controller: brand,
-                  textCapitalization: TextCapitalization.words,
-                ),
-                const SizedBox(height: 10),
-                AppTextField(
-                  label: 'Presentación',
-                  hint: 'Ej. Kit x 96 pocillos',
-                  controller: presentation,
-                  textCapitalization: TextCapitalization.sentences,
-                ),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<ProductCategory>(
-                  initialValue: category,
-                  decoration: const InputDecoration(labelText: 'Categoría'),
-                  items: [
-                    for (final item in ProductCategory.values)
-                      DropdownMenuItem(
-                        value: item,
-                        child: Text(
-                          item.label,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                  ],
-                  onChanged: (value) {
-                    if (value == null) return;
-                    setDialogState(() => category = value);
-                  },
-                ),
-                const SizedBox(height: 10),
-                Row(
+          content: SizedBox(
+            width: 440,
+            child: Form(
+              key: formKey,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Expanded(
-                      child: AppTextField(
-                        label: 'Precio (Bs)',
-                        hint: '0.00',
-                        controller: price,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
+                    AppTextField(
+                      label: 'Nombre',
+                      hint: 'Ej. TSH ELISA',
+                      controller: name,
+                      validator: (value) => (value ?? '').trim().isEmpty
+                          ? 'Ingresa el nombre.'
+                          : null,
+                      textCapitalization: TextCapitalization.words,
+                    ),
+                    const SizedBox(height: 10),
+                    AppTextField(
+                      label: 'Marca',
+                      hint: 'Ej. Wiener Lab',
+                      controller: brand,
+                      textCapitalization: TextCapitalization.words,
+                    ),
+                    const SizedBox(height: 10),
+                    AppTextField(
+                      label: 'Presentación',
+                      hint: 'Ej. Kit x 96 pocillos',
+                      controller: presentation,
+                      validator: (value) => (value ?? '').trim().isEmpty
+                          ? 'Ingresa la presentación.'
+                          : null,
+                      textCapitalization: TextCapitalization.sentences,
+                    ),
+                    const SizedBox(height: 10),
+                    if (categories.isNotEmpty)
+                      DropdownButtonFormField<String>(
+                        initialValue: categoryId,
+                        isExpanded: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Categoría',
                         ),
+                        items: [
+                          for (final entry in categories.entries)
+                            DropdownMenuItem(
+                              value: entry.key,
+                              child: Text(
+                                entry.value,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                        ],
+                        onChanged: (value) =>
+                            setDialogState(() => categoryId = value),
+                      )
+                    else
+                      DropdownButtonFormField<ProductCategory>(
+                        isExpanded: true,
+                        initialValue: category,
+                        decoration: const InputDecoration(
+                          labelText: 'Categoría',
+                        ),
+                        items: [
+                          for (final item in ProductCategory.values)
+                            DropdownMenuItem(
+                              value: item,
+                              child: Text(
+                                item.label,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                        ],
+                        onChanged: (value) {
+                          if (value == null) return;
+                          setDialogState(() => category = value);
+                        },
+                      ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: AppTextField(
+                            label: 'Precio (Bs)',
+                            hint: '0.00',
+                            controller: price,
+                            validator: (value) {
+                              final amount = double.tryParse(
+                                (value ?? '').replaceAll(',', '.'),
+                              );
+                              return amount == null ||
+                                      !amount.isFinite ||
+                                      amount <= 0
+                                  ? 'Precio inválido.'
+                                  : null;
+                            },
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: AppTextField(
+                            label: 'Stock inicial',
+                            hint: '0',
+                            controller: stock,
+                            validator: (value) {
+                              final amount = int.tryParse(value ?? '');
+                              return amount == null || amount < 0
+                                  ? 'Stock inválido.'
+                                  : null;
+                            },
+                            keyboardType: TextInputType.number,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    AppTextField(
+                      label: 'Unidad de venta',
+                      hint: 'Caja, kit, equipo…',
+                      controller: unit,
+                      validator: (value) => (value ?? '').trim().isEmpty
+                          ? 'Ingresa la unidad.'
+                          : null,
+                    ),
+                    const SizedBox(height: 10),
+                    AppTextField(
+                      label: 'Código de producto',
+                      hint: 'Ej. MED-001',
+                      controller: code,
+                    ),
+                    const SizedBox(height: 10),
+                    AppTextField(
+                      label: 'Concentración',
+                      hint: 'Ej. 500 mg (si corresponde)',
+                      controller: concentration,
+                    ),
+                    const SizedBox(height: 10),
+                    AppTextField(
+                      label: 'Material',
+                      hint: 'Ej. Nitrilo (si corresponde)',
+                      controller: material,
+                    ),
+                    const SizedBox(height: 10),
+                    AppTextField(
+                      label: 'Talla o tamaño',
+                      hint: 'Ej. M, 10 ml (si corresponde)',
+                      controller: size,
+                    ),
+                    const SizedBox(height: 10),
+                    AppTextField(
+                      label: 'Unidades por envase',
+                      hint: '1',
+                      controller: units,
+                      keyboardType: TextInputType.number,
+                      validator: (value) =>
+                          (int.tryParse(value ?? '') ?? 0) <= 0
+                          ? 'Ingresa una cantidad mayor que cero.'
+                          : null,
+                    ),
+                    const SizedBox(height: 10),
+                    AppTextField(
+                      label: 'Descripción',
+                      hint: 'Uso y características del producto',
+                      controller: description,
+                      maxLines: 2,
+                    ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: requiresExpiry,
+                      onChanged: (value) =>
+                          setDialogState(() => requiresExpiry = value),
+                      title: const Text(
+                        'Requiere control de vencimiento',
+                        style: TextStyle(fontSize: 12),
                       ),
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: AppTextField(
-                        label: 'Stock inicial',
-                        hint: '0',
-                        controller: stock,
-                        keyboardType: TextInputType.number,
+                    AppTextField(
+                      label: 'Código del lote inicial',
+                      hint: 'Opcional, predeterminado INICIAL',
+                      controller: lot,
+                    ),
+                    const SizedBox(height: 10),
+                    FormField<DateTime>(
+                      validator: (_) =>
+                          requiresExpiry &&
+                              (int.tryParse(stock.text) ?? 0) > 0 &&
+                              expiresAt == null
+                          ? 'Selecciona el vencimiento del lote inicial.'
+                          : null,
+                      builder: (field) => Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          OutlinedButton.icon(
+                            icon: const Icon(Icons.event_outlined),
+                            label: Text(
+                              expiresAt == null
+                                  ? 'Vencimiento del lote inicial'
+                                  : 'Vence: ${_dateOnly(expiresAt!)}',
+                            ),
+                            onPressed: () async {
+                              final now = DateTime.now();
+                              final picked = await showDatePicker(
+                                context: context,
+                                initialDate: now.add(const Duration(days: 180)),
+                                firstDate: now.add(const Duration(days: 1)),
+                                lastDate: now.add(const Duration(days: 3650)),
+                              );
+                              if (picked != null && context.mounted) {
+                                setDialogState(() => expiresAt = picked);
+                                field.didChange(picked);
+                              }
+                            },
+                          ),
+                          if (field.hasError)
+                            Text(
+                              field.errorText!,
+                              style: const TextStyle(color: AppColors.danger),
+                            ),
+                        ],
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 10),
-                AppTextField(
-                  label: 'Unidad de venta',
-                  hint: 'Caja, kit, equipo…',
-                  controller: unit,
-                ),
-                const SizedBox(height: 10),
-                AppTextField(
-                  label: 'Descripción',
-                  hint: 'Uso y características del producto',
-                  controller: description,
-                  maxLines: 2,
-                ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  value: requiresExpiry,
-                  onChanged: (value) =>
-                      setDialogState(() => requiresExpiry = value),
-                  title: const Text(
-                    'Requiere control de vencimiento',
-                    style: TextStyle(fontSize: 12),
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
           actions: [
@@ -169,7 +338,11 @@ class _AdminInventoryScreenState extends State<AdminInventoryScreen> {
               child: const Text('Cancelar'),
             ),
             TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
+              onPressed: () {
+                if (!formKey.currentState!.validate()) return;
+                FocusScope.of(dialogContext).unfocus();
+                Navigator.of(dialogContext).pop(true);
+              },
               child: const Text('Guardar'),
             ),
           ],
@@ -177,7 +350,7 @@ class _AdminInventoryScreenState extends State<AdminInventoryScreen> {
       ),
     );
 
-    if (shouldSave == true) {
+    if (shouldSave == true && mounted) {
       final ok = await _actions.createProduct(
         name: name.text,
         brand: brand.text,
@@ -188,6 +361,14 @@ class _AdminInventoryScreenState extends State<AdminInventoryScreen> {
         description: description.text,
         unitOfMeasure: unit.text,
         requiresExpiry: requiresExpiry,
+        categoryId: categoryId ?? '',
+        code: code.text,
+        concentration: concentration.text,
+        material: material.text,
+        size: size.text,
+        unitsPerPackage: int.parse(units.text),
+        lotCode: lot.text,
+        expiresAt: expiresAt,
       );
       _showMessage(
         ok
@@ -203,6 +384,12 @@ class _AdminInventoryScreenState extends State<AdminInventoryScreen> {
     stock.dispose();
     unit.dispose();
     description.dispose();
+    code.dispose();
+    concentration.dispose();
+    material.dispose();
+    size.dispose();
+    units.dispose();
+    lot.dispose();
   }
 
   Future<void> _showPriceDialog(DashboardProductStock product) async {
@@ -211,7 +398,7 @@ class _AdminInventoryScreenState extends State<AdminInventoryScreen> {
       text: current == null ? '' : current.price.toStringAsFixed(2),
     );
 
-    final shouldSave = await showDialog<bool>(
+    final shouldSave = await _inventoryDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Actualizar precio'),
@@ -244,7 +431,7 @@ class _AdminInventoryScreenState extends State<AdminInventoryScreen> {
       ),
     );
 
-    if (shouldSave == true) {
+    if (shouldSave == true && mounted) {
       final value = double.tryParse(controller.text.replaceAll(',', '.')) ?? 0;
       final ok = await _actions.updatePrice(product.productId, value);
       _showMessage(
@@ -261,7 +448,7 @@ class _AdminInventoryScreenState extends State<AdminInventoryScreen> {
     final lot = TextEditingController();
     DateTime? expiresAt;
 
-    final shouldSave = await showDialog<bool>(
+    final shouldSave = await _inventoryDialog<bool>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
@@ -298,7 +485,7 @@ class _AdminInventoryScreenState extends State<AdminInventoryScreen> {
                       lastDate: now.add(const Duration(days: 3650)),
                       helpText: 'Fecha de vencimiento',
                     );
-                    if (picked == null) return;
+                    if (picked == null || !context.mounted) return;
                     setDialogState(() => expiresAt = picked);
                   },
                   icon: const Icon(Icons.event_outlined, size: 16),
@@ -325,7 +512,7 @@ class _AdminInventoryScreenState extends State<AdminInventoryScreen> {
       ),
     );
 
-    if (shouldSave == true) {
+    if (shouldSave == true && mounted) {
       final amount = int.tryParse(quantity.text.trim()) ?? 0;
       final ok = await _actions.registerEntry(
         product.productId,

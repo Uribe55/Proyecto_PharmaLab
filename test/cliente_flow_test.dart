@@ -25,7 +25,10 @@ void main() {
     expect(find.text('Productos destacados'), findsOneWidget);
 
     // Recorrer el inicio para construir todas las tarjetas.
-    await tester.drag(find.byType(ListView).first, const Offset(0, -700));
+    await tester.drag(
+      find.byType(CustomScrollView).first,
+      const Offset(0, -700),
+    );
     await tester.pumpAndSettle();
 
     // Carrito vacío.
@@ -36,7 +39,10 @@ void main() {
     // Catálogo y detalle.
     await tester.tap(find.text('Catálogo'));
     await tester.pumpAndSettle();
-    await tester.drag(find.byType(ListView).first, const Offset(0, 800));
+    await tester.drag(
+      find.byType(CustomScrollView).first,
+      const Offset(0, 800),
+    );
     await tester.pumpAndSettle();
     expect(find.text('Productos destacados'), findsOneWidget);
     expect(find.byType(ProductCard), findsWidgets);

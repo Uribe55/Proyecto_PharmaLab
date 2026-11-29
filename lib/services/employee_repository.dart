@@ -337,7 +337,8 @@ class EmployeeRepository {
         if (profile.data()?['empleado_id'] != existing.docs.first.id ||
             profile.data()?['estado'] != employee['estado'] ||
             profile.data()?['rol'] !=
-                (employee['cargo'] == 'Vendedor' ? 'vendedor' : 'repartidor')) {
+                EmployeePosition.fromCargo(employee['cargo']?.toString())
+                    ?.role) {
           return EmployeeRegistrationResult(
             uid: uid,
             error: 'El vínculo existente es inconsistente; requiere revisión manual.',
@@ -371,7 +372,10 @@ class EmployeeRepository {
     }
   }
 
-  Future<String> _provision({required EmployeeDraft draft, required String uid}) async {
+  Future<String> _provision({
+    required EmployeeDraft draft,
+    required String uid,
+  }) async {
     for (var attempt = 0; attempt < 4; attempt++) {
       final before = await readCounter();
       try {
@@ -381,7 +385,11 @@ class EmployeeRepository {
         // Some emulator/client combinations report a rules rejection before
         // an optimistic conflict. Retry only if another registration advanced.
         final after = await readCounter();
-        if (before == null || after == null || after.ultimoNumero <= before.ultimoNumero) rethrow;
+        if (before == null ||
+            after == null ||
+            after.ultimoNumero <= before.ultimoNumero) {
+          rethrow;
+        }
       }
     }
     throw StateError('No se pudo reservar el consecutivo.');
@@ -484,6 +492,16 @@ class EmployeeRepository {
             plugin: 'cloud_firestore',
             code: 'not-found',
             message: 'El perfil de usuario del empleado no existe.',
+          );
+        }
+        if (userSnapshot.data()?['rol'] != employee.cargo.role &&
+            (userSnapshot.data()?['rol'] == 'administrador' ||
+                employee.cargo == EmployeePosition.administrador)) {
+          throw FirebaseException(
+            plugin: 'cloud_firestore',
+            code: 'failed-precondition',
+            message:
+                'El rol administrador se asigna únicamente al crear la cuenta.',
           );
         }
         transaction.update(employeeRef, employee.toUpdateMap());

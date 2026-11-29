@@ -88,187 +88,198 @@ class HomeScreen extends StatelessWidget {
         return Scaffold(
           body: SafeArea(
             bottom: false,
-            child: ListView(
-              padding: EdgeInsets.zero,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-                  child: Row(
-                    children: const [
-                      Expanded(
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: PharmaLogo(height: 46),
-                        ),
-                      ),
-                      SizedBox(width: 12),
-                      ClientAvatar(),
-                    ],
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Hola, ${pharmacy.firstName}',
-                        style: AppText.muted.copyWith(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        pharmacy.commercialName,
-                        style: AppText.h1.copyWith(fontSize: 24),
-                      ),
-                    ],
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-                  child: Material(
-                    color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(12),
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      onTap: () => _openCatalog(context),
-                      child: Container(
-                        height: 48,
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: AppColors.border),
-                        ),
-                        child: Row(
-                          children: const [
-                            Icon(
-                              Icons.search_rounded,
-                              size: 20,
-                              color: AppColors.muted,
+            child: CustomScrollView(
+              slivers: [
+                SliverList.list(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                      child: Row(
+                        children: const [
+                          Expanded(
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: PharmaLogo(height: 46),
                             ),
-                            SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                '¿Qué necesita tu laboratorio?',
-                                style: TextStyle(
-                                  fontSize: 13,
+                          ),
+                          SizedBox(width: 12),
+                          ClientAvatar(),
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Hola, ${pharmacy.firstName}',
+                            style: AppText.muted.copyWith(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            pharmacy.commercialName,
+                            style: AppText.h1.copyWith(fontSize: 24),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+                      child: Material(
+                        color: AppColors.surface,
+                        borderRadius: BorderRadius.circular(12),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: () => _openCatalog(context),
+                          child: Container(
+                            height: 48,
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: AppColors.border),
+                            ),
+                            child: Row(
+                              children: const [
+                                Icon(
+                                  Icons.search_rounded,
+                                  size: 20,
                                   color: AppColors.muted,
                                 ),
-                              ),
+                                SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    '¿Qué necesita tu laboratorio?',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      color: AppColors.muted,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
-                          ],
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ),
-                _PromoBanner(onExplore: () => _openCatalog(context)),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
-                  child: SectionHeader(
-                    title: 'Categorías',
-                    trailingLabel: 'Ver todas',
-                    onTrailingTap: () => _openCatalog(context),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-                  child: remote
-                      ? SizedBox(
-                          height: 108,
-                          child: ListView.separated(
-                            scrollDirection: Axis.horizontal,
-                            itemCount: vm.categories.length,
-                            separatorBuilder: (_, _) =>
-                                const SizedBox(width: 10),
-                            itemBuilder: (context, index) {
-                              final item = vm.categories[index];
-                              return SizedBox(
-                                width: 122,
-                                child: CategoryCard(
-                                  category: item.visualCategory,
-                                  labelOverride: item.name,
-                                  onTap: () =>
-                                      _openCatalog(context, null, item.id),
-                                ),
-                              );
-                            },
-                          ),
-                        )
-                      : SizedBox(
-                          height: 108,
-                          child: ListView.separated(
-                            scrollDirection: Axis.horizontal,
-                            itemCount: ProductCategory.values.length,
-                            separatorBuilder: (_, _) =>
-                                const SizedBox(width: 10),
-                            itemBuilder: (context, index) {
-                              final category = ProductCategory.values[index];
-                              return SizedBox(
-                                width: 122,
-                                child: CategoryCard(
-                                  category: category,
-                                  onTap: () => _openCatalog(context, category),
-                                ),
-                              );
-                            },
-                          ),
-                        ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 26, 20, 0),
-                  child: SectionHeader(
-                    title: 'Productos destacados',
-                    caption: '${featured.length} productos',
-                  ),
-                ),
-                if (remote && vm.loading)
-                  const Padding(
-                    padding: EdgeInsets.all(22),
-                    child: Center(child: CircularProgressIndicator()),
-                  )
-                else if (remote && vm.error != null)
-                  Padding(
-                    padding: const EdgeInsets.all(22),
-                    child: Text(vm.error!, textAlign: TextAlign.center),
-                  )
-                else if (featured.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.all(22),
-                    child: Text('No hay productos disponibles por ahora.'),
-                  )
-                else
-                  GridView.builder(
-                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: MediaQuery.sizeOf(context).width >= 720
-                          ? 3
-                          : 2,
-                      crossAxisSpacing: 12,
-                      mainAxisSpacing: 12,
-                      mainAxisExtent: 248,
+                    _PromoBanner(onExplore: () => _openCatalog(context)),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
+                      child: SectionHeader(
+                        title: 'Categorías',
+                        trailingLabel: 'Ver todas',
+                        onTrailingTap: () => _openCatalog(context),
+                      ),
                     ),
-                    itemCount: featured.length,
-                    itemBuilder: (context, index) {
-                      final product = featured[index];
-                      return ProductCard(
-                        product: product,
-                        inCart: CartViewModel.instance.quantityFor(product) > 0,
-                        onViewCart: CartNavigation.of(context),
-                        onTap: () => _openProduct(context, product),
-                        onAdd: () => _addToCart(context, product),
-                      );
-                    },
-                  ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
-                  child: _QualityNote(remote: remote),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                      child: remote
+                          ? SizedBox(
+                              height: 108,
+                              child: ListView.separated(
+                                scrollDirection: Axis.horizontal,
+                                itemCount: vm.categories.length,
+                                separatorBuilder: (_, _) =>
+                                    const SizedBox(width: 10),
+                                itemBuilder: (context, index) {
+                                  final item = vm.categories[index];
+                                  return SizedBox(
+                                    width: 122,
+                                    child: CategoryCard(
+                                      category: item.visualCategory,
+                                      labelOverride: item.name,
+                                      onTap: () =>
+                                          _openCatalog(context, null, item.id),
+                                    ),
+                                  );
+                                },
+                              ),
+                            )
+                          : SizedBox(
+                              height: 108,
+                              child: ListView.separated(
+                                scrollDirection: Axis.horizontal,
+                                itemCount: ProductCategory.values.length,
+                                separatorBuilder: (_, _) =>
+                                    const SizedBox(width: 10),
+                                itemBuilder: (context, index) {
+                                  final category =
+                                      ProductCategory.values[index];
+                                  return SizedBox(
+                                    width: 122,
+                                    child: CategoryCard(
+                                      category: category,
+                                      onTap: () =>
+                                          _openCatalog(context, category),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 26, 20, 0),
+                      child: SectionHeader(
+                        title: 'Productos destacados',
+                        caption: '${featured.length} productos',
+                      ),
+                    ),
+                    if (remote && vm.loading)
+                      const Padding(
+                        padding: EdgeInsets.all(22),
+                        child: Center(child: CircularProgressIndicator()),
+                      )
+                    else if (remote && vm.error != null)
+                      Padding(
+                        padding: const EdgeInsets.all(22),
+                        child: Text(vm.error!, textAlign: TextAlign.center),
+                      )
+                    else if (featured.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.all(22),
+                        child: Text('No hay productos disponibles por ahora.'),
+                      ),
+                  ],
                 ),
-                const SizedBox(height: 28),
+                if (!(remote && (vm.loading || vm.error != null)) &&
+                    featured.isNotEmpty)
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                    sliver: SliverGrid.builder(
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: MediaQuery.sizeOf(context).width >= 720
+                            ? 3
+                            : 2,
+                        crossAxisSpacing: 12,
+                        mainAxisSpacing: 12,
+                        mainAxisExtent: 248,
+                      ),
+                      itemCount: featured.length,
+                      itemBuilder: (context, index) {
+                        final product = featured[index];
+                        return ProductCard(
+                          product: product,
+                          inCart:
+                              CartViewModel.instance.quantityFor(product) > 0,
+                          onViewCart: CartNavigation.of(context),
+                          onTap: () => _openProduct(context, product),
+                          onAdd: () => _addToCart(context, product),
+                        );
+                      },
+                    ),
+                  ),
+                SliverList.list(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
+                      child: _QualityNote(remote: remote),
+                    ),
+                    const SizedBox(height: 28),
+                  ],
+                ),
               ],
             ),
           ),

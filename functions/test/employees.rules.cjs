@@ -30,7 +30,9 @@ assert.match(
 );
 const [host, port] = process.env.FIRESTORE_EMULATOR_HOST.split(':');
 const projectId = 'demo-pharmalab-employees';
-const rules = fs.readFileSync(path.join(__dirname, '../../firestore.rules'), 'utf8');
+const rulesFile = process.env.PHARMALAB_EMPLOYEE_RULES === 'render'
+  ? 'firestore.render.rules' : 'firestore.rules';
+const rules = fs.readFileSync(path.join(__dirname, '../..', rulesFile), 'utf8');
 
 let env;
 
@@ -268,11 +270,27 @@ test('no se crea el empleado sin su perfil usuarios/{uid}', async () => {
   await assertFails(createEmployee('admin', { noUser: true }));
 });
 
-test('el perfil no puede quedar como administrador', async () => {
+test('el perfil administrador no puede tener cargo vendedor', async () => {
   await assertFails(
     createEmployee('admin', { user: { rol: 'administrador' } }),
   );
 });
+
+test('el administrador crea otro administrador con cargo, perfil y contador vinculados', async () => {
+  await assertSucceeds(createEmployee('admin', {
+    employee: { cargo: 'Administrador' },
+    user: { rol: 'administrador', correo: 'lucasj@admin.pharma.com' },
+  }));
+  assert.equal((await getDoc(doc(db('admin'), 'empleado/EMP004'))).data().cargo, 'Administrador');
+});
+
+for (const uid of ['seller', 'driver', 'client']) {
+  test(`${uid} no puede crear administradores`, async () => {
+    await assertFails(createEmployee(uid, {
+      employee: { cargo: 'Administrador' }, user: { rol: 'administrador' },
+    }));
+  });
+}
 
 test('el empleado y el perfil deben apuntarse mutuamente', async () => {
   await assertFails(
@@ -311,7 +329,7 @@ test('el cliente no puede cambiar tiene_deuda_vencida', async () => {
   );
 });
 
-test('el administrador no crea ni reasigna administradores', async () => {
+test('no se promociona un vendedor ni se crea un administrador sin vínculo y contador', async () => {
   const admin = db('admin');
   await assertFails(
     updateDoc(doc(admin, 'usuarios/seller'), { rol: 'administrador' }),

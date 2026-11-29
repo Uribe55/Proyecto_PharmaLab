@@ -27,6 +27,10 @@ class ProductImage extends StatelessWidget {
             ? _missingPhoto
             : Image.asset(
                 'assets/images/products/$photo.png',
+                // Limita la memoria decodificada en las tarjetas y en detalle.
+                cacheWidth: (height * MediaQuery.devicePixelRatioOf(context))
+                    .round()
+                    .clamp(1, 1000),
                 excludeFromSemantics: true,
                 fit: BoxFit.contain,
                 errorBuilder: (_, _, _) => _missingPhoto,
@@ -48,8 +52,7 @@ String? _photoName(Product product) {
       'ibuprofeno',
     _ when name.contains('loratadina') && _hasAmount(description, 10, 'mg') =>
       'loratadina',
-    _ when name.contains('paracetamol') && _hasAmount(description, 500, 'mg') =>
-      'paracetamol',
+    _ when name.contains('paracetamol') => 'paracetamol',
     _ when name.contains('gel') && name.contains('antibacterial') => 'gel',
     _ when name.contains('jabón') || name.contains('jabon') => 'jabon',
     _ when name.contains('centrífuga') || name.contains('centrifuga') =>
@@ -63,8 +66,7 @@ String? _photoName(Product product) {
     _ when name.contains('mascarilla') => 'mascarilla',
     _ when RegExp(r'\bbatas?\b').hasMatch(name) => 'batas',
     _ when name.contains('gasa') => 'gasa',
-    _ when name.contains('jeringa') && _hasAmount(description, 10, 'ml') =>
-      'jeringa',
+    _ when name.contains('jeringa') => 'jeringa',
     _ => null,
   };
 }

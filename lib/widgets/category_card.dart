@@ -19,6 +19,7 @@ class CategoryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tint = categoryTint(category);
+    final image = categoryImageAsset(labelOverride ?? category.label);
 
     return Material(
       color: AppColors.surface,
@@ -36,13 +37,21 @@ class CategoryCard extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                width: 44,
+                width: image == null ? 44 : 88,
                 height: 44,
                 decoration: BoxDecoration(
-                  color: categoryBackground(category),
+                  color: Colors.white,
                   borderRadius: BorderRadius.circular(13),
                 ),
-                child: Icon(categoryIcon(category), size: 23, color: tint),
+                clipBehavior: Clip.antiAlias,
+                child: image == null
+                    ? Icon(categoryIcon(category), size: 23, color: tint)
+                    : Image.asset(
+                        image,
+                        cacheWidth: 264,
+                        fit: BoxFit.contain,
+                        excludeFromSemantics: true,
+                      ),
               ),
               const SizedBox(height: 9),
               Text(

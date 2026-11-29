@@ -1,11 +1,12 @@
 /// Cargo del empleado dentro de PharmaLab.
 ///
 /// El valor [label] es exactamente el que ya existe en la colección
-/// `empleado` (`Vendedor` / `Repartidor`). El valor [role] es el que se guarda
+/// `empleado` (`Vendedor`, `Repartidor`, `Administrador`). [role] se guarda
 /// en `usuarios.rol` para Firebase Authentication/Firestore.
 enum EmployeePosition {
   vendedor('Vendedor', 'vendedor'),
-  repartidor('Repartidor', 'repartidor');
+  repartidor('Repartidor', 'repartidor'),
+  administrador('Administrador', 'administrador');
 
   const EmployeePosition(this.label, this.role);
 
@@ -17,6 +18,7 @@ enum EmployeePosition {
     return switch (normalized) {
       'vendedor' || 'seller' => EmployeePosition.vendedor,
       'repartidor' || 'driver' => EmployeePosition.repartidor,
+      'administrador' || 'admin' => EmployeePosition.administrador,
       _ => null,
     };
   }
@@ -26,6 +28,7 @@ enum EmployeePosition {
     return switch (normalized) {
       'vendedor' => EmployeePosition.vendedor,
       'repartidor' => EmployeePosition.repartidor,
+      'administrador' => EmployeePosition.administrador,
       _ => null,
     };
   }
@@ -59,8 +62,10 @@ class Employee {
   final DateTime? fechaIngreso;
   final String correo;
 
-  String get nombreCompleto =>
-      [nombre.trim(), apellido.trim()].where((part) => part.isNotEmpty).join(' ');
+  String get nombreCompleto => [
+    nombre.trim(),
+    apellido.trim(),
+  ].where((part) => part.isNotEmpty).join(' ');
 
   String get iniciales {
     final first = nombre.trim();

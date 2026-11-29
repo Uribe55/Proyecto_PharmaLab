@@ -56,16 +56,13 @@ void main() {
       expect(
         Employee.fromMap('EMP900', {
           'nombre': 'Sin',
-          'cargo': 'Administrador',
+          'cargo': 'Desconocido',
           'usuario_id': 'uid',
         }),
         isNull,
       );
       expect(
-        Employee.fromMap('EMP901', {
-          'nombre': 'Sin',
-          'cargo': 'Repartidor',
-        }),
+        Employee.fromMap('EMP901', {'nombre': 'Sin', 'cargo': 'Repartidor'}),
         isNull,
       );
     });

@@ -217,7 +217,7 @@ service cloud.firestore {
         && request.resource.data.correo is string
         && request.resource.data.correo.size() > 0
         && request.resource.data.telefono is string
-        && request.resource.data.rol in ['vendedor', 'repartidor']
+        && request.resource.data.rol in ['vendedor', 'repartidor', 'administrador']
         && request.resource.data.estado is bool
         && request.resource.data.fecha_registro == request.time
         && request.resource.data.empleado_id is string
@@ -465,7 +465,7 @@ service cloud.firestore {
         ])
         && data.nombre is string && data.nombre.size() > 0
         && data.apellido is string && data.apellido.size() > 0
-        && data.cargo in ['Vendedor', 'Repartidor']
+        && data.cargo in ['Vendedor', 'Repartidor', 'Administrador']
         && data.telefono is string
         && data.estado is bool
         && data.fecha_ingreso == request.time
@@ -477,7 +477,7 @@ service cloud.firestore {
         ).data.empleado_id == empleadoId
         && getAfter(
           /databases/$(database)/documents/usuarios/$(data.usuario_id)
-        ).data.rol == (data.cargo == 'Vendedor' ? 'vendedor' : 'repartidor')
+        ).data.rol == (data.cargo == 'Vendedor' ? 'vendedor' : (data.cargo == 'Administrador' ? 'administrador' : 'repartidor'))
         && getAfter(
           /databases/$(database)/documents/usuarios/$(data.usuario_id)
         ).data.estado == data.estado;
@@ -490,7 +490,7 @@ service cloud.firestore {
           .hasOnly(['nombre', 'apellido', 'cargo', 'telefono', 'estado'])
         && data.nombre is string && data.nombre.size() > 0
         && data.apellido is string && data.apellido.size() > 0
-        && data.cargo in ['Vendedor', 'Repartidor']
+        && data.cargo in ['Vendedor', 'Repartidor', 'Administrador']
         && data.telefono is string
         && data.estado is bool
         && data.usuario_id == resource.data.usuario_id
@@ -500,7 +500,7 @@ service cloud.firestore {
         ).data.empleado_id == empleadoId
         && getAfter(
           /databases/$(database)/documents/usuarios/$(data.usuario_id)
-        ).data.rol == (data.cargo == 'Vendedor' ? 'vendedor' : 'repartidor')
+        ).data.rol == (data.cargo == 'Vendedor' ? 'vendedor' : (data.cargo == 'Administrador' ? 'administrador' : 'repartidor'))
         && getAfter(
           /databases/$(database)/documents/usuarios/$(data.usuario_id)
         ).data.estado == data.estado;

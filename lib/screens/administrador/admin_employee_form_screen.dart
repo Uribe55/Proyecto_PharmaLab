@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../models/employee.dart';
+import '../../models/app_user.dart';
 import '../../services/employee_repository.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_header.dart';
@@ -49,6 +50,21 @@ class _AdminEmployeeFormScreenState extends State<AdminEmployeeFormScreen> {
     _telefonoController = TextEditingController(text: employee?.telefono ?? '');
     _cargo = employee?.cargo ?? EmployeePosition.vendedor;
     _estado = employee?.estado ?? true;
+    _nombreController.addListener(_updateGeneratedEmail);
+    _apellidoController.addListener(_updateGeneratedEmail);
+  }
+
+  void _updateGeneratedEmail() {
+    if (widget.isEditing || _pendingUid != null || _saving) return;
+    final first = _nombreController.text.trim();
+    final last = _apellidoController.text.trim();
+    _correoController.text = first.isEmpty || last.isEmpty
+        ? ''
+        : AppUser.employeeEmail(
+                '$first ${last.split(RegExp(r'\s+')).first}',
+                UserRole.values.firstWhere((role) => role.name == _cargo.role),
+              ) ??
+              '';
   }
 
   @override
@@ -252,7 +268,7 @@ class _AdminEmployeeFormScreenState extends State<AdminEmployeeFormScreen> {
               hint: 'empleado@pharma.com',
               controller: _correoController,
               keyboardType: TextInputType.emailAddress,
-              enabled: !widget.isEditing && _pendingUid == null,
+              enabled: false,
               textInputAction: TextInputAction.next,
               validator: (value) {
                 final email = (value ?? '').trim();
@@ -262,6 +278,13 @@ class _AdminEmployeeFormScreenState extends State<AdminEmployeeFormScreen> {
                 return null;
               },
             ),
+            if (!widget.isEditing) ...[
+              const SizedBox(height: 4),
+              const Text(
+                'El correo se genera con el nombre, la inicial del apellido y el cargo.',
+                style: AppText.meta,
+              ),
+            ],
             if (widget.isEditing) ...[
               const SizedBox(height: 4),
               Text(
@@ -325,11 +348,22 @@ class _AdminEmployeeFormScreenState extends State<AdminEmployeeFormScreen> {
             const SizedBox(height: 20),
             const Text('Cargo', style: AppText.h3),
             const SizedBox(height: 9),
-            for (final position in EmployeePosition.values) ...[
+            for (final position in EmployeePosition.values.where(
+              (position) =>
+                  !widget.isEditing ||
+                  (widget.employee!.cargo == EmployeePosition.administrador
+                      ? position == EmployeePosition.administrador
+                      : position != EmployeePosition.administrador),
+            )) ...[
               _PositionOption(
                 position: position,
                 selected: _cargo == position,
-                onTap: () => setState(() => _cargo = position),
+                onTap: _saving || _pendingUid != null
+                    ? () {}
+                    : () => setState(() {
+                        _cargo = position;
+                        _updateGeneratedEmail();
+                      }),
               ),
               if (position != EmployeePosition.values.last)
                 const SizedBox(height: 8),
@@ -449,6 +483,8 @@ class _PositionOption extends StatelessWidget {
                 child: Icon(
                   position == EmployeePosition.vendedor
                       ? Icons.point_of_sale_rounded
+                      : position == EmployeePosition.administrador
+                      ? Icons.admin_panel_settings_outlined
                       : Icons.local_shipping_outlined,
                   size: 17,
                   color: AppColors.primary,
@@ -471,6 +507,8 @@ class _PositionOption extends StatelessWidget {
                     Text(
                       position == EmployeePosition.vendedor
                           ? 'Revisa, aprueba y asigna pedidos.'
+                          : position == EmployeePosition.administrador
+                          ? 'Gestiona usuarios, productos e inventario.'
                           : 'Consulta sus entregas y registra incidencias.',
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
