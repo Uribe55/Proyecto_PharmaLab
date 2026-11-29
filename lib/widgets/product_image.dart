@@ -2,90 +2,73 @@ import 'package:flutter/material.dart';
 
 import '../models/product.dart';
 import '../theme/app_theme.dart';
-import 'category_visuals.dart';
 
-/// Representación visual del producto. Sustituye temporalmente a las
-/// fotografías del catálogo real.
+/// Fotografía local para los productos que tienen una imagen disponible.
 class ProductImage extends StatelessWidget {
-  const ProductImage({
-    super.key,
-    required this.product,
-    this.height = 96,
-    this.iconSize = 30,
-    this.showBrand = true,
-  });
+  const ProductImage({super.key, required this.product, this.height = 96});
 
   final Product product;
   final double height;
-  final double iconSize;
-  final bool showBrand;
 
   @override
   Widget build(BuildContext context) {
-    final tint = categoryTint(product.category);
-
+    final photo = _photoName(product);
     return Container(
       height: height,
       width: double.infinity,
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            AppColors.surface,
-            categoryBackground(product.category).withValues(alpha: 0.75),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        color: Colors.white,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: AppColors.border.withValues(alpha: 0.8)),
       ),
-      child: Center(
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: tint.withValues(alpha: 0.28)),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.ink.withValues(alpha: 0.06),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
+      child: Padding(
+        padding: const EdgeInsets.all(3),
+        child: photo == null
+            ? _missingPhoto
+            : Image.asset(
+                'assets/images/products/$photo.png',
+                excludeFromSemantics: true,
+                fit: BoxFit.contain,
+                errorBuilder: (_, _, _) => _missingPhoto,
               ),
-            ],
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: iconSize * 1.4,
-                height: 3,
-                decoration: BoxDecoration(
-                  color: tint,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              const SizedBox(height: 5),
-              Icon(categoryIcon(product.category), size: iconSize, color: tint),
-              if (showBrand) ...[
-                const SizedBox(height: 4),
-                Text(
-                  product.brand.toUpperCase(),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 6.5,
-                    height: 1,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.7,
-                    color: AppColors.muted,
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
       ),
     );
   }
+
+  static const _missingPhoto = Center(
+    child: Text('Sin foto', style: AppText.meta),
+  );
+}
+
+String? _photoName(Product product) {
+  final name = product.name.toLowerCase();
+  final description = '$name ${product.presentation.toLowerCase()}';
+  return switch (name) {
+    _ when name.contains('ibuprofeno') && _hasAmount(description, 400, 'mg') =>
+      'ibuprofeno',
+    _ when name.contains('loratadina') && _hasAmount(description, 10, 'mg') =>
+      'loratadina',
+    _ when name.contains('paracetamol') && _hasAmount(description, 500, 'mg') =>
+      'paracetamol',
+    _ when name.contains('gel') && name.contains('antibacterial') => 'gel',
+    _ when name.contains('jabón') || name.contains('jabon') => 'jabon',
+    _ when name.contains('centrífuga') || name.contains('centrifuga') =>
+      'centrifuga',
+    _ when name.contains('ecógrafo') || name.contains('ecografo') => 'equipo',
+    _
+        when name.contains('guante') &&
+            (name.contains('nitrilo') ||
+                product.material.toLowerCase().contains('nitrilo')) =>
+      'guantes',
+    _ when name.contains('mascarilla') => 'mascarilla',
+    _ when RegExp(r'\bbatas?\b').hasMatch(name) => 'batas',
+    _ when name.contains('gasa') => 'gasa',
+    _ when name.contains('jeringa') && _hasAmount(description, 10, 'ml') =>
+      'jeringa',
+    _ => null,
+  };
+}
+
+bool _hasAmount(String description, int amount, String unit) {
+  return RegExp('\\b$amount\\s*$unit\\b').hasMatch(description);
 }
