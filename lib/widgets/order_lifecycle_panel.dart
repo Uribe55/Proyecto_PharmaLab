@@ -195,6 +195,16 @@ class _OrderLifecyclePanelState extends State<OrderLifecyclePanel> {
         return const SizedBox.shrink();
       }
       final pending = order.pendingCancellation;
+      // Los eventos sin fecha no representan una fecha real: se ordenan al
+      // final y se muestran como no registrados, igual que en el seguimiento.
+      final history = [...order.history]
+        ..sort(
+          (a, b) => a.atKnown == b.atKnown
+              ? a.at.compareTo(b.at)
+              : a.atKnown
+              ? -1
+              : 1,
+        );
       return Material(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(14),
@@ -291,12 +301,12 @@ class _OrderLifecyclePanelState extends State<OrderLifecyclePanel> {
                   style: AppText.label,
                 ),
                 children: [
-                  if (order.history.isEmpty)
+                  if (history.isEmpty)
                     const Text(
                       'Pedido histórico: no hay registro detallado de operaciones previas.',
                       style: AppText.meta,
                     ),
-                  for (final event in order.history)
+                  for (final event in history)
                     ListTile(
                       contentPadding: EdgeInsets.zero,
                       title: Text(
@@ -304,7 +314,7 @@ class _OrderLifecyclePanelState extends State<OrderLifecyclePanel> {
                         style: AppText.label,
                       ),
                       subtitle: Text(
-                        '${formatOrderDate(event.at)} · ${event.actorId} (${event.role?.label ?? 'Rol no registrado'})\n${event.note}',
+                        '${event.atKnown ? formatOrderDate(event.at) : 'Fecha no registrada'} · ${event.actorId} (${event.role?.label ?? 'Rol no registrado'})\n${event.note}',
                         style: AppText.meta,
                       ),
                     ),

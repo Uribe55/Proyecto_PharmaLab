@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 
 import '../../models/order.dart';
 import '../mappers/firestore_order_mapper.dart';
@@ -9,6 +10,21 @@ import '../mappers/firestore_order_mapper.dart';
 class FirestoreOrderReader {
   FirestoreOrderReader(this.db);
   final FirebaseFirestore db;
+
+  /// ID del pedido vinculado a una entrega. Los documentos históricos usan
+  /// distintos alias; `null` significa que la entrega no declara el vínculo.
+  static String? deliveryOrderId(Map<String, dynamic>? data) {
+    if (data == null) return null;
+    final value =
+        data['id_pedido'] ??
+        data['pedido_id'] ??
+        data['pedidoId'] ??
+        data['order_id'] ??
+        data['pedido'];
+    if (value is String) return value;
+    if (value is DocumentReference) return value.id;
+    return null;
+  }
 
   /// Un listener por fuente; los cambios no vuelven a consultar el pedido.
   /// La entrega se lee por ID autorizado, nunca mediante un listado de empleados.
@@ -24,6 +40,7 @@ class FirestoreOrderReader {
     StreamSubscription<dynamic>? deliverySubscription;
     String? deliveryId;
     var closed = false, deliveryVersion = 0;
+    var deliveryUnavailable = false;
     void error(Object error, StackTrace stack) {
       if (!closed) controller.addError(error, stack);
     }
@@ -51,7 +68,9 @@ class FirestoreOrderReader {
             history: {for (final doc in history!.docs) doc.id: doc.data()},
             deliveryData: delivery?.data(),
             fromCache:
-                (deliveryId != null && delivery == null) ||
+                (deliveryId != null &&
+                    delivery == null &&
+                    !deliveryUnavailable) ||
                 [
                   parent!.metadata,
                   details!.metadata,
@@ -86,25 +105,39 @@ class FirestoreOrderReader {
             if (next != deliveryId) {
               deliveryId = next;
               delivery = null;
+              deliveryUnavailable = false;
               final version = ++deliveryVersion;
               deliverySubscription?.cancel();
               if (next != null) {
                 deliverySubscription = db
                     .doc('entregas/$next')
                     .snapshots(includeMetadataChanges: true)
-                    .listen((snapshot) {
-                      if (version != deliveryVersion) return;
-                      if (snapshot.exists &&
-                          snapshot.data()?['id_pedido'] != id) {
-                        error(
-                          StateError('Entrega incompatible con el pedido.'),
-                          StackTrace.current,
-                        );
-                        return;
-                      }
-                      delivery = snapshot;
-                      emit();
-                    }, onError: error);
+                    .listen(
+                      (snapshot) {
+                        if (version != deliveryVersion) return;
+                        final linked = deliveryOrderId(snapshot.data());
+                        if (snapshot.exists && linked != null && linked != id) {
+                          error(
+                            StateError('Entrega incompatible con el pedido.'),
+                            StackTrace.current,
+                          );
+                          return;
+                        }
+                        delivery = snapshot;
+                        deliveryUnavailable = false;
+                        emit();
+                      },
+                      onError: (Object failure, StackTrace stack) {
+                        if (version != deliveryVersion) return;
+                        // La entrega es información auxiliar: si no se puede
+                        // leer (documento ausente o sin permisos), el pedido
+                        // sigue consultable y deja de anunciarse como pendiente.
+                        deliveryUnavailable = true;
+                        delivery = null;
+                        debugPrint('No se pudo leer entregas/$next: $failure');
+                        emit();
+                      },
+                    );
               }
             }
             emit();

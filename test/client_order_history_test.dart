@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:proyecto_final_movil/data/datasources/firestore_order_reader.dart';
 import 'package:proyecto_final_movil/data/mappers/firestore_order_mapper.dart';
 import 'package:proyecto_final_movil/data/repositories/remote_order_repository.dart';
 import 'package:proyecto_final_movil/models/delivery_address.dart';
@@ -12,6 +13,7 @@ import 'package:proyecto_final_movil/screens/cliente_farmacia/order_tracking_scr
 import 'package:proyecto_final_movil/services/pharma_service.dart';
 import 'package:proyecto_final_movil/theme/app_theme.dart';
 import 'package:proyecto_final_movil/viewmodels/order_history_view_model.dart';
+import 'package:proyecto_final_movil/widgets/order_lifecycle_panel.dart';
 
 class Feed implements RemoteOrderRepository {
   final stream = StreamController<PharmacyOrder>.broadcast();
@@ -57,6 +59,7 @@ PharmacyOrder fixture({
   bool legacy = false,
   bool assigned = false,
   bool dated = true,
+  bool hasTotal = true,
   Map<String, Map<String, dynamic>> history = const {},
 }) {
   final user = PharmaService.demoUsers.firstWhere(
@@ -73,7 +76,7 @@ PharmacyOrder fixture({
       if (dated)
         'fecha_pedido': Timestamp.fromDate(DateTime.utc(2026, 3, 1, 10)),
       'estado': status,
-      'total': 99,
+      if (hasTotal) 'total': 99,
       'nombre_farmacia': 'Farmacia propia',
       'entrega': {
         'direccion': 'Dirección histórica',
@@ -305,6 +308,56 @@ void main() {
     expect(feed.subscriptions, 1);
     await tester.pumpWidget(const SizedBox());
     await feed.stream.close();
+    await PharmaService.instance.logout();
+  });
+  test('un pedido sin total conserva los subtotales históricos', () {
+    final order = fixture(hasTotal: false);
+    expect(order.total, 99);
+  });
+  test('la entrega se vincula por id_pedido o alias histórico', () {
+    expect(FirestoreOrderReader.deliveryOrderId({'id_pedido': 'ORD'}), 'ORD');
+    expect(FirestoreOrderReader.deliveryOrderId({'pedido_id': 'ORD'}), 'ORD');
+    expect(FirestoreOrderReader.deliveryOrderId({'pedidoId': 'ORD'}), 'ORD');
+    expect(FirestoreOrderReader.deliveryOrderId({'order_id': 'ORD'}), 'ORD');
+    expect(FirestoreOrderReader.deliveryOrderId({'pedido': 'ORD'}), 'ORD');
+    expect(FirestoreOrderReader.deliveryOrderId({}), isNull);
+    expect(FirestoreOrderReader.deliveryOrderId(null), isNull);
+  });
+  testWidgets('el panel compartido no presenta 1970 en eventos sin fecha', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await login();
+    final order = fixture(
+      status: 'en_ruta',
+      assigned: true,
+      history: {
+        'undated': {'estado_nuevo': 'en_ruta'},
+        'known': {
+          'estado_nuevo': 'aprobado',
+          'fecha_cambio': '2026-03-02T00:00:00Z',
+        },
+      },
+    );
+    await tester.pumpWidget(
+      app(
+        Scaffold(
+          body: SingleChildScrollView(
+            child: OrderLifecyclePanel(order: order, showActions: false),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Historial de decisiones'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Historial de decisiones'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Fecha no registrada'), findsOneWidget);
+    expect(find.textContaining('1970'), findsNothing);
     await PharmaService.instance.logout();
   });
 }

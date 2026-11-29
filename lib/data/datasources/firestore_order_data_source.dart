@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 
 import '../../domain/spark_checkout.dart';
 import '../../domain/spark_address.dart';
@@ -200,27 +201,36 @@ class FirestoreOrderDataSource
           if (_session.uid != uid || _session.pharmacyId != farm) {
             throw StateError('La sesión cambió.');
           }
-          return snapshot.docs.map((doc) {
+          final orders = <PharmacyOrder>[];
+          for (final doc in snapshot.docs) {
             final data = doc.data();
             if (data['id_cliente'] != farm) throw StateError('Pedido ajeno.');
-            final lines = data['lineas'] is List
-                ? data['lineas'] as List
-                : data['linea'] is Map
-                ? [data['linea']]
-                : const [];
-            return FirestoreOrderMapper.fromMaps(
-              documentId: doc.id,
-              ownerUid: uid,
-              data: data,
-              details: lines
-                  .map((line) => Map<String, dynamic>.from(line as Map))
-                  .toList(),
-              history: const {},
-              fromCache:
-                  snapshot.metadata.isFromCache ||
-                  snapshot.metadata.hasPendingWrites,
-            );
-          }).toList();
+            try {
+              final lines = data['lineas'] is List
+                  ? data['lineas'] as List
+                  : data['linea'] is Map
+                  ? [data['linea']]
+                  : const [];
+              orders.add(
+                FirestoreOrderMapper.fromMaps(
+                  documentId: doc.id,
+                  ownerUid: uid,
+                  data: data,
+                  details: lines
+                      .map((line) => Map<String, dynamic>.from(line as Map))
+                      .toList(),
+                  history: const {},
+                  fromCache:
+                      snapshot.metadata.isFromCache ||
+                      snapshot.metadata.hasPendingWrites,
+                ),
+              );
+            } catch (error) {
+              // Un documento histórico incompleto no debe ocultar el resto.
+              debugPrint('Pedido ${doc.id} omitido del historial: $error');
+            }
+          }
+          return orders;
         });
   }
 

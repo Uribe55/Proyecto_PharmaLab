@@ -52,7 +52,7 @@ class FirestoreOrderMapper {
       createdAt: created ?? DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
       createdAtKnown: created != null,
       status: status(data['estado']),
-      recordedTotal: (data['total'] as num).toDouble(),
+      recordedTotal: (data['total'] as num?)?.toDouble(),
       remote: true,
       fromCache: fromCache,
       customerId: ownerUid,
