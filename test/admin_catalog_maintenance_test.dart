@@ -52,17 +52,21 @@ void main() {
       controllers['productos']!.add(_Snapshot([]));
       await tester.pumpAndSettle();
       expect(find.text('Sin resultados.'), findsOneWidget);
-      await tester.tap(find.text('Categorías'));
-      await tester.pump();
+      // El snapshot llega antes de abrir la pestaña: un broadcast no lo repite.
       controllers['categorias']!.add(
         _Snapshot([
           _Document('CAT001', {'nombre': 'Reactivos', 'estado': true}),
         ]),
       );
       await tester.pumpAndSettle();
+      final categoryTab = find.widgetWithText(ChoiceChip, 'Categorías');
+      await tester.ensureVisible(categoryTab);
+      await tester.tap(categoryTab);
+      await tester.pumpAndSettle();
       expect(find.text('Reactivos'), findsOneWidget);
       for (var i = 0; i < 2; i++) {
-        await tester.tap(find.byTooltip('Editar'));
+        await tester.ensureVisible(find.text('Editar'));
+        await tester.tap(find.text('Editar'));
         await tester.pumpAndSettle();
         await tester.showKeyboard(find.byType(TextFormField).first);
         tester.view.viewInsets = const FakeViewPadding(bottom: 260);
