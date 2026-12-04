@@ -351,38 +351,55 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             ),
                           ),
                           const Divider(),
-                          SwitchListTile(
-                            value:
+                          if (PharmaService.instance.usesFirebase)
+                            ListTile(
+                              leading: const Icon(
+                                Icons.account_balance_wallet_outlined,
+                              ),
+                              title: const Text('Estado de cuenta'),
+                              subtitle: Text(
                                 PharmaService
-                                    .instance
-                                    .currentUser
-                                    ?.tieneDeudaVencida ??
-                                false,
-                            onChanged: (value) {
-                              PharmaService.instance.setDebtStatus(
-                                hasDebt: value,
-                              );
-                              setState(() {});
-                            },
-                            activeThumbColor: AppColors.surface,
-                            activeTrackColor: AppColors.danger,
-                            secondary: const Icon(
-                              Icons.account_balance_wallet_outlined,
-                              size: 20,
-                            ),
-                            title: const Text(
-                              'Simular deuda vencida',
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w500,
-                                color: AppColors.ink,
+                                            .instance
+                                            .currentUser
+                                            ?.tieneDeudaVencida ==
+                                        true
+                                    ? 'Deuda vencida. Contacta al administrador para regularizarla.'
+                                    : 'Cuenta al día',
+                              ),
+                            )
+                          else
+                            SwitchListTile(
+                              value:
+                                  PharmaService
+                                      .instance
+                                      .currentUser
+                                      ?.tieneDeudaVencida ??
+                                  false,
+                              onChanged: (value) {
+                                PharmaService.instance.setDebtStatus(
+                                  hasDebt: value,
+                                );
+                                setState(() {});
+                              },
+                              activeThumbColor: AppColors.surface,
+                              activeTrackColor: AppColors.danger,
+                              secondary: const Icon(
+                                Icons.account_balance_wallet_outlined,
+                                size: 20,
+                              ),
+                              title: const Text(
+                                'Simular deuda vencida',
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w500,
+                                  color: AppColors.ink,
+                                ),
+                              ),
+                              subtitle: const Text(
+                                'Demuestra el bloqueo del checkout (RF-07)',
+                                style: AppText.meta,
                               ),
                             ),
-                            subtitle: const Text(
-                              'Demuestra el bloqueo del checkout (RF-07)',
-                              style: AppText.meta,
-                            ),
-                          ),
                           const Divider(),
                           _ProfileActionRow(
                             icon: Icons.help_outline_rounded,

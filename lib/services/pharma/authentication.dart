@@ -109,6 +109,9 @@ mixin _PharmaAuthentication on _PharmaServiceState {
           phone: profile.phone,
           role: UserRole.cliente,
           active: true,
+          tieneDeudaVencida:
+              accountData['tiene_deuda_vencida'] == true ||
+              data['tiene_deuda_vencida'] == true,
         );
       } else {
         final employees = await _db
@@ -146,6 +149,7 @@ mixin _PharmaAuthentication on _PharmaServiceState {
       _products.clear();
       _orders.clear();
       success = true;
+      _watchClientCommercialStatus();
       notifyListeners();
       return null;
     } on FirebaseAuthException catch (e) {

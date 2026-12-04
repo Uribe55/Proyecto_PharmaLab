@@ -15,6 +15,9 @@ abstract class _PharmaServiceState extends ChangeNotifier {
   String? _uid;
   String? _pharmacyId;
   Future<void>? _pendingLogout;
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>?
+  _commercialSubscription;
+  int _commercialGeneration = 0;
 
   // ---------------------------------------------------------------- Sesión
 
@@ -64,10 +67,61 @@ abstract class _PharmaServiceState extends ChangeNotifier {
   }
 
   void _clearSession() {
+    _commercialGeneration++;
+    unawaited(_commercialSubscription?.cancel());
+    _commercialSubscription = null;
     _currentUser = null;
     _currentPharmacy = null;
     _uid = null;
     _pharmacyId = null;
+  }
+
+  /// Solo banderas comerciales: no restaura sesiones ni persiste carritos.
+  void _watchClientCommercialStatus() {
+    if (!usesFirebase ||
+        _currentUser?.role != UserRole.cliente ||
+        _uid == null) {
+      return;
+    }
+    final uid = _uid!, generation = ++_commercialGeneration;
+    unawaited(_commercialSubscription?.cancel());
+    _commercialSubscription = _db
+        .doc('usuarios/$uid')
+        .snapshots(includeMetadataChanges: true)
+        .listen(
+          (snapshot) {
+            if (generation != _commercialGeneration ||
+                _uid != uid ||
+                snapshot.metadata.isFromCache ||
+                snapshot.metadata.hasPendingWrites) {
+              return;
+            }
+            final data = snapshot.data(), current = _currentUser;
+            if (data == null || current == null) return;
+            // Los nuevos cambios auditados garantizan igualdad con la farmacia.
+            // Para documentos heredados conservar la deuda combinada al iniciar sesión.
+            final debt = data['ultimo_cambio_comercial'] is Map
+                ? data['tiene_deuda_vencida'] == true
+                : current.tieneDeudaVencida ||
+                      data['tiene_deuda_vencida'] == true;
+            final active = data['ultimo_cambio_comercial'] is Map
+                ? data['estado'] == true
+                : current.active && data['estado'] == true;
+            if (debt == current.tieneDeudaVencida && active == current.active) {
+              return;
+            }
+            _currentUser = current.copyWith(
+              tieneDeudaVencida: debt,
+              active: active,
+            );
+            _accounts[current.email.toLowerCase()]?.user = _currentUser!;
+            notifyListeners();
+          },
+          onError: (Object error) {
+            // Un fallo de lectura nunca regulariza la cuenta; el backend sigue validando.
+            debugPrint('No se pudo actualizar el estado comercial: $error');
+          },
+        );
   }
 
   AppUser _appUserFrom(

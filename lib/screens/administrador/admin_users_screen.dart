@@ -60,11 +60,15 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
         final all = PharmaService.instance.users;
         final query = _searchController.text.trim().toLowerCase();
         final users = all.where((user) {
+          final pharmacy = PharmaService.instance.pharmacyForUser(user);
           final matchesRole = _roleFilter == null || user.role == _roleFilter;
           final matchesQuery =
               query.isEmpty ||
               user.name.toLowerCase().contains(query) ||
-              user.email.toLowerCase().contains(query);
+              user.email.toLowerCase().contains(query) ||
+              (pharmacy?.commercialName.toLowerCase().contains(query) ??
+                  false) ||
+              (pharmacy?.nit.contains(query) ?? false);
           return matchesRole && matchesQuery;
         }).toList();
 
@@ -259,7 +263,10 @@ class _UserCard extends StatelessWidget {
                       children: [
                         Expanded(
                           child: Text(
-                            user.name,
+                            PharmaService.instance
+                                    .pharmacyForUser(user)
+                                    ?.commercialName ??
+                                user.name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(

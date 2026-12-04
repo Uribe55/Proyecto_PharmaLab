@@ -226,6 +226,20 @@ test("cuenta con deuda: rechaza nuevas compras, conserva recuperación idempoten
   assert.deepEqual(await confirm(), result);
   await assert.rejects(confirm(request("debt")), {code: "failed-precondition"});
 });
+
+test("deuda en farmacia o usuario bloquea sin consumir stock; regularizar habilita compra", async () => {
+  for (const path of ["usuarios/client-a", "farmacia_cliente/FARM001"]) {
+    await db.doc(path).update({tiene_deuda_vencida: true});
+    await assert.rejects(confirm(request("debt-" + path.split('/')[0])), {code: "failed-precondition"});
+    assert.equal(await stock("LOTE001"), 5);
+    assert.equal(await orderCount(), 1);
+    assert.equal((await db.doc("configuracion/contadores_pedidos").get()).get("ultimo_numero"), 1);
+    await db.doc(path).update({tiene_deuda_vencida: false});
+  }
+  const result = await confirm(request("regularized"));
+  assert.ok(result.orderId);
+  assert.equal(await stock("LOTE001"), 3);
+});
 test("caso 16: 20 líneas válidas; 21 líneas y 101 lotes por producto se rechazan", async () => {
   const items = [];
   for (let i = 0; i < 20; i++) {

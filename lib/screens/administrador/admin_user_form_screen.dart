@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../../models/app_user.dart';
+import '../../models/admin_pharmacy.dart';
 import '../../services/pharma_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_header.dart';
 import '../../widgets/app_text_field.dart';
+import 'widgets/admin_pharmacy_orders.dart';
 
 /// Alta y edición de usuarios internos (RF-19).
 class AdminUserFormScreen extends StatefulWidget {
@@ -23,6 +25,12 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
   late final TextEditingController _nameController;
   late final TextEditingController _phoneController;
   final _passwordController = TextEditingController();
+  final _commercialController = TextEditingController();
+  final _addressController = TextEditingController();
+  final _reasonController = TextEditingController();
+  AdminPharmacy? _pharmacy;
+  bool _loadingPharmacy = false;
+  bool _hasDebt = false;
 
   late UserRole _role;
   late bool _active;
@@ -47,6 +55,37 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
     _phoneController = TextEditingController(text: user?.phone ?? '');
     _role = user?.role ?? UserRole.vendedor;
     _active = user?.active ?? true;
+    _hasDebt = user?.tieneDeudaVencida ?? false;
+    if (_isClient) {
+      _loadingPharmacy = true;
+      _loadPharmacy();
+    }
+  }
+
+  Future<void> _loadPharmacy() async {
+    try {
+      final record = await PharmaService.instance.loadAdminPharmacy(
+        widget.user!,
+      );
+      if (!mounted) return;
+      setState(() {
+        _pharmacy = record;
+        _nameController.text = record.profile.responsible;
+        _phoneController.text = record.profile.phone;
+        _commercialController.text = record.profile.commercialName;
+        _addressController.text = record.profile.address;
+        _active = record.active;
+        _hasDebt = record.hasDebt;
+        _loadingPharmacy = false;
+        _error = null;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loadingPharmacy = false;
+        _error = 'No se pudo cargar la farmacia. Revisa la conexión, los permisos y el vínculo del cliente.';
+      });
+    }
   }
 
   @override
@@ -54,10 +93,14 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
     _nameController.dispose();
     _phoneController.dispose();
     _passwordController.dispose();
+    _commercialController.dispose();
+    _addressController.dispose();
+    _reasonController.dispose();
     super.dispose();
   }
 
   Future<void> _save() async {
+    if (_saving || (_isClient && _pharmacy == null)) return;
     FocusScope.of(context).unfocus();
     setState(() => _error = null);
     if (!_formKey.currentState!.validate()) return;
@@ -67,7 +110,20 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
     final service = PharmaService.instance;
     String? error;
 
-    if (widget.isEditing) {
+    if (_isClient) {
+      error = await service.saveAdminPharmacy(
+        original: _pharmacy!,
+        profile: _pharmacy!.profile.copyWith(
+          commercialName: _commercialController.text,
+          responsible: _nameController.text,
+          phone: _phoneController.text,
+          address: _addressController.text,
+        ),
+        active: _active,
+        hasDebt: _hasDebt,
+        reason: _reasonController.text,
+      );
+    } else if (widget.isEditing) {
       final original = widget.user!;
       error = await service.updateUser(
         user: original,
@@ -144,8 +200,42 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
               style: AppText.muted,
             ),
             const SizedBox(height: 20),
+            if (_isClient) ...[
+              if (_loadingPharmacy) const LinearProgressIndicator(),
+              if (!_loadingPharmacy && _pharmacy == null)
+                TextButton(
+                  onPressed: () {
+                    setState(() => _loadingPharmacy = true);
+                    _loadPharmacy();
+                  },
+                  child: const Text('Reintentar carga de farmacia'),
+                ),
+              AppTextField(
+                label: 'Nombre comercial',
+                hint: 'Nombre de la farmacia',
+                controller: _commercialController,
+                validator: (value) => (value ?? '').trim().isEmpty
+                    ? 'Ingresa el nombre comercial.'
+                    : null,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'NIT: ${_pharmacy?.profile.nit ?? 'Cargando…'}',
+                style: AppText.muted,
+              ),
+              const SizedBox(height: 12),
+              AppTextField(
+                label: 'Dirección fiscal',
+                hint: 'Dirección de la farmacia',
+                controller: _addressController,
+                validator: (value) => (value ?? '').trim().isEmpty
+                    ? 'Ingresa la dirección fiscal.'
+                    : null,
+              ),
+              const SizedBox(height: 16),
+            ],
             AppTextField(
-              label: 'Nombre completo',
+              label: _isClient ? 'Responsable' : 'Nombre completo',
               hint: 'Ej. Ana Vargas',
               controller: _nameController,
               textCapitalization: TextCapitalization.words,
@@ -258,6 +348,34 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
                 ),
               ),
             ],
+            if (_isClient) ...[
+              const SizedBox(height: 16),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Deuda vencida'),
+                subtitle: const Text(
+                  'Bloquea nuevas compras; permite consultar catálogo e historial.',
+                ),
+                value: _hasDebt,
+                onChanged: _saving
+                    ? null
+                    : (value) => setState(() => _hasDebt = value),
+              ),
+              AppTextField(
+                label: 'Motivo del cambio administrativo',
+                hint: 'Indica el motivo de la actualización o regularización',
+                controller: _reasonController,
+                validator: (value) =>
+                    (value ?? '').trim().isEmpty ||
+                        (value ?? '').trim().length > 500
+                    ? 'Ingresa un motivo de hasta 500 caracteres.'
+                    : null,
+              ),
+              if (_pharmacy != null) ...[
+                const SizedBox(height: 16),
+                AdminPharmacyOrders(pharmacy: _pharmacy!),
+              ],
+            ],
             if (_error != null) ...[
               const SizedBox(height: 18),
               Container(
@@ -297,7 +415,9 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
             SizedBox(
               width: double.infinity,
               child: ElevatedButton.icon(
-                onPressed: _saving ? null : _save,
+                onPressed: _saving || (_isClient && _pharmacy == null)
+                    ? null
+                    : _save,
                 icon: Icon(
                   widget.isEditing
                       ? Icons.save_outlined

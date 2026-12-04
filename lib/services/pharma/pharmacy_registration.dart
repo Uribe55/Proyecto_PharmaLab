@@ -144,6 +144,7 @@ mixin _PharmaRegistration on _PharmaServiceState {
       );
       _orders.clear();
       completed = true;
+      _watchClientCommercialStatus();
       notifyListeners();
       return null;
     } on FirebaseAuthException catch (error) {
