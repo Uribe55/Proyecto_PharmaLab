@@ -1,0 +1,94 @@
+Verificación local: productos y Mis pedidos — 4 de diciembre de 2026
+
+CAUSAS
+1. createProduct escribía unidadMedida; el formulario de mantenimiento y
+   saveInventoryProduct también usaban ese alias. Una actualización parcial no
+   elimina unidad_medida existente, por lo que quedaban las dos claves. El
+   catálogo y el backend daban prioridad al alias antiguo.
+2. watchOwnOrders filtra pedidos por id_cliente, ordena fecha_pedido DESC y
+   limita a 50 (ventana acumulativa de 50 en 50). Necesita el índice compuesto
+   id_cliente ASC, fecha_pedido DESC de firestore.indexes.json. Ni firebase.json
+   ni firebase.render.json vinculaban ese archivo.
+   Confirmación remota de SOLO LECTURA:
+     firebase.cmd firestore:indexes --project proyecto-pharmalab
+   Resultado: {"indexes": [], "fieldOverrides": []}.
+   No hay índices compuestos publicados. El emulador no exige esos índices;
+   por ello las pruebas locales de permisos podían pasar sin detectar el fallo.
+
+CORRECCIONES
+- Altas nuevas escriben unidad_medida.
+- Lecturas priorizan unidad_medida; si no contiene texto válido, usan unidadMedida.
+- El formulario carga también productos antiguos sin perder la unidad.
+- El guardado edita unidad_medida y elimina unidadMedida con FieldValue.delete()
+  en la misma transacción que actualiza el producto y la revisión de categoría.
+  Si ambas claves tienen valores diferentes, prevalece el campo oficial.
+- Reglas locales: altas exigen unidad oficial; cambios de unidad exigen borrar
+  el alias. Se permiten cambios de precio en documentos antiguos sin obligar a
+  migrarlos, para conservar esa funcionalidad independiente.
+- Configuraciones Firebase vinculan el índice existente, sin cambiar la consulta.
+- Mis pedidos distingue failed-precondition, permisos/sesión y conexión,
+  registra el error y conserva la última información recibida.
+- No cambian filtros, paginación, suscripciones, FEFO, contadores ni permisos
+  de lectura de pedidos. No se modificó el modelo Product: no serializa Firestore.
+
+ARCHIVOS MODIFICADOS / NUEVOS
+firebase.json
+firebase.render.json
+firestore.rules
+firestore.render.rules
+functions/src/inventory.js
+functions/test/admin_inventory.rules.cjs
+functions/test/client_tracking.rules.cjs
+functions/test/inventory.test.js
+lib/data/mappers/firestore_product_fields.dart (nuevo)
+lib/data/datasources/firestore_order_reader.dart
+lib/data/repositories/catalog_repository.dart
+lib/screens/administrador/admin_catalog_maintenance_screen.dart
+lib/services/pharma/catalog.dart
+lib/services/pharma_service.dart
+lib/viewmodels/order_history_view_model.dart
+test/firestore_product_fields_test.dart (nuevo)
+test/client_order_history_test.dart
+docs/CORRECCIONES_PRODUCTOS_PEDIDOS_VERIFICACION.txt (este informe)
+
+RESULTADOS
+flutter analyze: sin observaciones.
+flutter test: 224 pruebas aprobadas.
+Firestore Emulator 127.0.0.1:8085, proyectos demo exclusivamente:
+- admin_inventory.rules.cjs + client_tracking.rules.cjs: 10 aprobadas.
+- INVENTORY_RENDER=1, admin_inventory.rules.cjs + inventory.test.js: 13 aprobadas.
+Incluyen migración de unidad, rechazo de nuevas escrituras del alias,
+compatibilidad de precio antiguo, contadores/transacciones y acceso por farmacia
+con límites 50/100; se rechazan consultas sin filtro y de otra farmacia.
+La primera ejecución del emulador falló por locale es_BO de Java; se reinició
+con -Duser.language=en -Duser.country=US y se completaron las pruebas.
+No se crearon ni actualizaron documentos reales. No hubo despliegues.
+
+VERIFICACIÓN DESDE TELÉFONO (comandos PowerShell desde la raíz)
+flutter analyze
+flutter test
+flutter devices
+flutter run -d <ID_DEL_TELEFONO> -t lib/main.dart
+Si utilizas PHARMALAB_API_URL, conserva exactamente el mismo --dart-define
+que ya usabas para Render. No se necesita desplegar Render para estos arreglos.
+
+PASO REMOTO PENDIENTE, NO EJECUTADO
+Para resolver Mis pedidos en Firebase real es necesario publicar SOLO el índice:
+firebase.cmd deploy --only firestore:indexes --project proyecto-pharmalab
+Ese comando cambia configuración remota: ejecutarlo únicamente cuando autorices
+su publicación. Esperar que el índice aparezca habilitado/listo en Firebase.
+No desplegar reglas ni Render como parte de este comando.
+Las reglas de producto reforzadas quedan locales, pendientes de autorización
+separada; el arreglo del formulario y la limpieza funcionan con las reglas actuales.
+
+COMPROBACIONES MANUALES
+1. Con conexión, editar un producto antiguo y guardar: unidad_medida debe
+   conservar su valor y unidadMedida debe desaparecer. Repetir la edición.
+   Esta comprobación sí modifica el producto elegido; hacerla cuando decidas
+   realizar tu prueba móvil. No se ejecutó durante esta intervención.
+2. Una vez listo el índice, entrar como cliente a Mis pedidos y reintentar:
+   debe desaparecer el error y llegar información del servidor.
+3. Verificar filtros y Cargar más si hay más de 50 pedidos.
+4. Sin conexión, conservar los pedidos previamente cargados y mostrar el aviso
+   de datos guardados. Al reconectar, comprobar que vuelve la información actual.
+5. Con otro cliente, comprobar que solo aparecen pedidos de su propia farmacia.

@@ -5,6 +5,7 @@ import '../../models/product.dart';
 import '../../models/product_batch.dart';
 import '../../utils/bolivia_time.dart';
 import '../datasources/firestore_catalog_data_source.dart';
+import '../mappers/firestore_product_fields.dart';
 
 /// Transforma documentos Firestore en modelos usados por la aplicación.
 class CatalogRepository {
@@ -72,9 +73,7 @@ class CatalogRepository {
             material: _text(data['material']),
             size: _text(data['talla']),
             featured: data['destacado'] == true,
-            // En la consola existente el campo se llama unidadMedida.
-            // Aceptamos tambien unidad_medida por compatibilidad.
-            unitOfMeasure: _text(data['unidadMedida'] ?? data['unidad_medida']),
+            unitOfMeasure: FirestoreProductFields.unit(data),
             unitsPerPackage: _integer(data['unidad_por_envase']),
             baseInventory: data['inventario_unidad'] == 'base',
             presentations: data['presentaciones_venta'] is List

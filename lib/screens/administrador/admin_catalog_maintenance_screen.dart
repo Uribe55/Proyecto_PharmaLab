@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import '../../services/pharma_service.dart';
+import '../../data/mappers/firestore_product_fields.dart';
 import '../../theme/app_theme.dart';
 
 /// Herramientas de mantenimiento; conserva los lotes y documentos históricos.
@@ -105,13 +106,17 @@ class _MaintenanceState extends State<AdminCatalogMaintenanceScreen> {
             'concentracion',
             'material',
             'talla',
-            'unidadMedida',
+            'unidad_medida',
             'unidad_por_envase',
             'precio',
           ];
     final controllers = {
       for (final key in fields)
-        key: TextEditingController(text: (data[key] ?? '').toString()),
+        key: TextEditingController(
+          text: key == 'unidad_medida'
+              ? FirestoreProductFields.unit(data)
+              : (data[key] ?? '').toString(),
+        ),
     };
     bool active = data['estado'] != false;
     bool expiry = data['requiere_vencimiento'] == true;
@@ -158,7 +163,7 @@ class _MaintenanceState extends State<AdminCatalogMaintenanceScreen> {
           if ([
                 'nombre',
                 'presentacion',
-                'unidadMedida',
+                'unidad_medida',
                 'motivo',
               ].contains(key) &&
               (value ?? '').trim().isEmpty) {
@@ -329,7 +334,7 @@ class _MaintenanceState extends State<AdminCatalogMaintenanceScreen> {
     'concentracion': 'Concentración (si corresponde)',
     'material': 'Material (si corresponde)',
     'talla': 'Talla (si corresponde)',
-    'unidadMedida': 'Unidad de venta',
+    'unidad_medida': 'Unidad de venta',
     'unidad_por_envase': 'Unidades por envase',
     'precio': 'Precio',
     'ajuste': 'Cantidad a sumar o restar',

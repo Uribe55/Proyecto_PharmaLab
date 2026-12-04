@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../models/order.dart';
 import '../mappers/firestore_order_mapper.dart';
+import '../mappers/firestore_product_fields.dart';
 
 /// Lecturas compartidas. Nunca cambia precios, totales ni documentos históricos.
 class FirestoreOrderReader {
@@ -292,8 +293,7 @@ class FirestoreOrderReader {
         final current = product.data() ?? {};
         line['nombre'] = current['nombre'] ?? line['id_producto'];
         line['presentacion'] ??= current['presentacion'];
-        line['unidad_medida'] ??=
-            current['unidadMedida'] ?? current['unidad_medida'];
+        line['unidad_medida'] ??= FirestoreProductFields.unit(current);
       } on FirebaseException catch (error) {
         if (error.code != 'permission-denied' && error.code != 'not-found') {
           rethrow;

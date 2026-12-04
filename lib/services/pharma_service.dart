@@ -17,6 +17,7 @@ import '../data/datasources/local_order_data_source.dart';
 import '../data/repositories/order_repository.dart';
 import '../domain/order_policy.dart';
 import '../domain/inventory_policy.dart';
+import '../data/mappers/firestore_product_fields.dart';
 import '../models/order_lifecycle.dart';
 
 part 'pharma/account.dart';

@@ -40,6 +40,16 @@ test("cliente UID distinto de FARM consulta exclusivamente sus pedidos y ambas l
   await assertSucceeds(db.doc("entregas/DELIVERY").get());
   for (const path of ["pedidos/OTHER", "entregas/OTHER", "empleado/EMP001"]) await assertFails(db.doc(path).get());
   await assertFails(db.collection("pedidos").where("id_cliente", "==", "FARM002").get());
+  await assertFails(db.collection("pedidos").get());
+  await assertFails(db.collection("pedidos").orderBy("fecha_pedido", "desc").limit(50).get());
+  for (const limit of [50, 100]) {
+    const page = await assertSucceeds(db.collection("pedidos")
+      .where("id_cliente", "==", "FARM001").orderBy("fecha_pedido", "desc").limit(limit).get());
+    assert.equal(page.size, 2);
+    assert.ok(page.docs.every(order => order.data().id_cliente === "FARM001"));
+    await assertFails(db.collection("pedidos")
+      .where("id_cliente", "==", "FARM002").orderBy("fecha_pedido", "desc").limit(limit).get());
+  }
   const other = client("other");
   await assertFails(other.collection("pedidos/OWN/detalle_pedido").get());
   await assertFails(other.collection("pedidos/OWN/historial_estado").get());

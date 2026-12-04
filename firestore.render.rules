@@ -400,6 +400,12 @@ service cloud.firestore {
         && d.presentacion is string && d.presentacion.size() > 0
         && (d.estado == false || getAfter(/databases/$(database)/documents/categorias/$(d.categoria_id)).data.get('estado', true) == true);
     }
+    function canonicalProductUnit() {
+      let d = request.resource.data;
+      return !d.keys().hasAny(['unidadMedida'])
+        && d.get('unidad_medida', '') is string
+        && d.get('unidad_medida', '').size() > 0;
+    }
     function validInventoryAdjustment(lotId) {
       let d = request.resource.data;
       let m = getAfter(/databases/$(database)/documents/movimientos_inventario/$(d.ultimo_movimiento_id)).data;
@@ -438,8 +444,10 @@ service cloud.firestore {
     match /productos/{productoId} {
       allow get, list: if (activeClient() && resource.data.get('estado', false) == true)
         || activeStaff();
-      allow create: if activeAdmin() && inventoryNumbered('productos', 'PROD', productoId) && validInventoryProduct();
-      allow update: if activeAdmin() && validInventoryProduct();
+      allow create: if activeAdmin() && inventoryNumbered('productos', 'PROD', productoId) && validInventoryProduct() && canonicalProductUnit();
+      allow update: if activeAdmin() && validInventoryProduct()
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['unidadMedida', 'unidad_medida'])
+          || canonicalProductUnit());
       allow delete: if false;
     }
 

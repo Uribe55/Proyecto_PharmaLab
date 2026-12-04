@@ -130,7 +130,7 @@ mixin _PharmaCatalog on _PharmaServiceState {
           'lote_inicial_id': lot?.id,
           'requiere_vencimiento': requiresExpiry,
           'destacado': false,
-          'unidadMedida': unitOfMeasure.trim(),
+          'unidad_medida': unitOfMeasure.trim(),
           'unidad_por_envase': unitsPerPackage,
           'estado': true,
         });
@@ -370,7 +370,7 @@ mixin _PharmaCatalog on _PharmaServiceState {
         price <= 0 ||
         (fields['nombre'] ?? '').toString().trim().isEmpty ||
         (fields['presentacion'] ?? '').toString().trim().isEmpty ||
-        (fields['unidadMedida'] ?? '').toString().trim().isEmpty ||
+        FirestoreProductFields.unit(fields).isEmpty ||
         fields['unidad_por_envase'] is! int ||
         (fields['unidad_por_envase'] as int) <= 0) {
       return 'Revisa nombre, presentación, unidad, precio y unidades por envase.';
@@ -388,7 +388,10 @@ mixin _PharmaCatalog on _PharmaServiceState {
             (fields['estado'] == true && cat.data()?['estado'] == false)) {
           throw StateError('Selecciona una categoría activa.');
         }
-        tx.update(ref, {...fields, 'categoria': cat.data()!['nombre']});
+        tx.update(ref, {
+          ...FirestoreProductFields.update(fields),
+          'categoria': cat.data()!['nombre'],
+        });
         tx.update(category, {'revision_inventario': FieldValue.increment(1)});
       });
       notifyListeners();

@@ -14,7 +14,7 @@ function presentation(product, presentationId) {
   if (!presentationId) {
     if (product.inventario_unidad === "base") fail("failed-precondition", "Selecciona una presentación autorizada.");
     return {factor: 1, cents: money(product.precio), name: product.presentacion || "",
-      unit: product.unidadMedida || product.unidad_medida || "", mode: "comercial"};
+      unit: product.unidad_medida || product.unidadMedida || "", mode: "comercial"};
   }
   if (product.inventario_unidad !== "base" || !Array.isArray(product.presentaciones_venta)) fail("failed-precondition", "Presentaciones no configuradas.");
   const matches = product.presentaciones_venta.filter((p) => p.id === presentationId), p = matches[0];

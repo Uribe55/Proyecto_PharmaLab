@@ -4,6 +4,11 @@ const assert = require("node:assert/strict");
 const {Timestamp} = require("firebase-admin/firestore");
 const {eligibleLots, allocate, presentation} = require("../src/inventory");
 const lot = (id, data) => ({id, data: {cantidad_disponible: 10, ...data}});
+
+test("unidad oficial tiene prioridad y el alias antiguo sigue siendo legible", () => {
+  assert.equal(presentation({precio: 10, unidad_medida: "Caja", unidadMedida: "Frasco"}, null).unit, "Caja");
+  assert.equal(presentation({precio: 10, unidadMedida: "Frasco"}, null).unit, "Frasco");
+});
 test("FIFO: fechas válidas primero, luego ID determinista sin fecha", () => {
   const stamp = Timestamp.fromDate(new Date("2027-01-01T04:00:00Z"));
   const input = [lot("Z", {}), lot("B", {}), lot("A", {fecha_ingreso: stamp})];

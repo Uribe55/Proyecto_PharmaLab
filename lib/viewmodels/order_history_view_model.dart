@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 
 import '../data/datasources/firestore_order_data_source.dart';
@@ -8,6 +9,26 @@ import '../models/order.dart';
 import '../services/pharma_service.dart';
 
 class OrderHistoryViewModel extends ChangeNotifier {
+  static String queryError(Object failure) {
+    if (failure is FirebaseException) {
+      switch (failure.code) {
+        case 'failed-precondition':
+          return 'No se pudieron consultar los pedidos (failed-precondition). '
+              'Revisa que el índice de id_cliente y fecha_pedido esté publicado y listo.';
+        case 'permission-denied':
+        case 'unauthenticated':
+          return 'No se pudieron consultar los pedidos (${failure.code}). '
+              'Revisa la sesión, la farmacia vinculada y los permisos.';
+        case 'unavailable':
+        case 'deadline-exceeded':
+          return 'No se pudieron actualizar los pedidos por un problema de conexión. Reintenta cuando tengas internet.';
+        default:
+          return 'No se pudieron consultar los pedidos (${failure.code}). Reintenta la consulta.';
+      }
+    }
+    return 'No se pudieron consultar los pedidos. Reintenta la consulta.';
+  }
+
   static List<PharmacyOrder> selectOrders(
     Iterable<PharmacyOrder> source,
     String filter,
@@ -113,7 +134,7 @@ class OrderHistoryViewModel extends ChangeNotifier {
           error = null;
           notifyListeners();
         },
-        onError: (_) {
+        onError: (Object failure, StackTrace stack) {
           if (_disposed ||
               generation != _generation ||
               _owner != owner ||
@@ -121,7 +142,8 @@ class OrderHistoryViewModel extends ChangeNotifier {
             return;
           }
           loading = false;
-          error = 'No se pudieron consultar los pedidos. Revisa la conexión y los permisos.';
+          debugPrint('Mis pedidos: $failure');
+          error = queryError(failure);
           notifyListeners();
         },
       );

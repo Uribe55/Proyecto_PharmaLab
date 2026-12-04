@@ -129,6 +129,16 @@ PharmacyOrder fixture({
 }
 
 void main() {
+  test('historial distingue índice faltante, permisos y conexión', () {
+    String message(String code) => OrderHistoryViewModel.queryError(
+      FirebaseException(plugin: 'cloud_firestore', code: code),
+    );
+    expect(message('failed-precondition'), contains('índice'));
+    expect(message('permission-denied'), contains('farmacia vinculada'));
+    expect(message('unauthenticated'), contains('sesión'));
+    expect(message('unavailable'), contains('conexión'));
+    expect(message('deadline-exceeded'), contains('conexión'));
+  });
   Future<void> login() async {
     final user = PharmaService.demoUsers.firstWhere(
       (user) => user.role.name == 'cliente',
