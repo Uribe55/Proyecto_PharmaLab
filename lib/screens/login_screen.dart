@@ -6,11 +6,8 @@ import '../services/employee_credentials_api.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_text_field.dart';
 import '../widgets/pharma_logo.dart';
-import 'administrador/admin_shell.dart';
-import 'cliente_farmacia/client_shell.dart';
 import 'register_screen.dart';
-import 'repartidor/driver_shell.dart';
-import 'vendedor/seller_shell.dart';
+import 'role_home.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -66,12 +63,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(
-        builder: (_) => switch (PharmaService.instance.role) {
-          UserRole.cliente => const ClientShell(),
-          UserRole.vendedor => const SellerShell(),
-          UserRole.repartidor => const DriverShell(),
-          UserRole.administrador => const AdminShell(),
-        },
+        builder: (_) => homeForRole(PharmaService.instance.role),
       ),
     );
   }

@@ -1,5 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 
+import 'delivery_cache_store.dart';
 import 'order_gateway.dart';
 
 import '../../models/order.dart';
@@ -8,11 +10,16 @@ import '../../services/pharma_service.dart';
 import '../repositories/logistics_repository.dart';
 
 class FirestoreLogisticsDataSource implements LogisticsRepository {
-  FirestoreLogisticsDataSource({FirebaseFirestore? db, PharmaService? session})
-    : db = db ?? FirebaseEnvironment.firestore,
-      session = session ?? PharmaService.instance;
+  FirestoreLogisticsDataSource({
+    FirebaseFirestore? db,
+    PharmaService? session,
+    DeliveryCache? cache,
+  }) : db = db ?? FirebaseEnvironment.firestore,
+       session = session ?? PharmaService.instance,
+       cache = cache ?? SqliteDeliveryCache();
   final FirebaseFirestore db;
   final PharmaService session;
+  final DeliveryCache cache;
   String get uid {
     if (!session.usesFirebase ||
         session.uid == null ||
@@ -39,76 +46,128 @@ class FirestoreLogisticsDataSource implements LogisticsRepository {
   @override
   Stream<List<DeliveryRecord>> watchDeliveries() async* {
     final actor = uid;
-    String? employeeId;
+    final isDriver = session.role.name == 'repartidor';
+    String? employeeId = isDriver ? session.employeeId : null;
+    var emittedCache = false;
     Query<Map<String, dynamic>> query = db.collection('entregas');
-    if (session.role.name == 'repartidor') {
-      final employees = await db
-          .collection('empleado')
-          .where('usuario_id', isEqualTo: actor)
-          .get();
-      final active = employees.docs
-          .where(
-            (d) =>
-                d.data()['estado'] == true && d.data()['cargo'] == 'Repartidor',
-          )
-          .toList();
-      if (active.length != 1) {
-        throw StateError('Empleado activo no identificado de forma única.');
+    if (isDriver) {
+      if (employeeId == null) {
+        final employees = await db
+            .collection('empleado')
+            .where('usuario_id', isEqualTo: actor)
+            .get();
+        final active = employees.docs
+            .where(
+              (d) =>
+                  d.data()['estado'] == true &&
+                  d.data()['cargo'] == 'Repartidor',
+            )
+            .toList();
+        if (active.length != 1) {
+          throw StateError('Empleado activo no identificado de forma única.');
+        }
+        employeeId = active.single.id;
       }
-      employeeId = active.single.id;
       query = query.where('id_repartidor', isEqualTo: employeeId);
+      // Primero la copia durable: permite abrir el módulo sin red aunque
+      // Firestore no haya podido entregar su propio snapshot.
+      try {
+        final cached = await cache.read(actor);
+        if (uid != actor) throw StateError('La sesión cambió.');
+        if (cached.isNotEmpty) {
+          emittedCache = true;
+          yield _filterDriver(cached, employeeId, actor);
+        }
+      } catch (error) {
+        debugPrint('No se pudo leer la caché de entregas: ${error.runtimeType}');
+      }
     }
-    await for (final snapshot in query.snapshots(
-      includeMetadataChanges: true,
-    )) {
-      if (uid != actor) throw StateError('La sesión cambió.');
-      final names = <String, Future<String>>{};
-      final records = await Future.wait(
-        snapshot.docs.map((d) async {
-          final data = d.data();
-          data['from_cache'] =
-              snapshot.metadata.isFromCache ||
-              snapshot.metadata.hasPendingWrites;
-          if (employeeId == null && data['id_repartidor'] is String) {
-            final id = data['id_repartidor'] as String;
-            data['repartidor_nombre'] = await names.putIfAbsent(id, () async {
-              try {
-                final employee = (await db.doc('empleado/$id').get()).data();
-                return [employee?['nombre'], employee?['apellido']]
-                    .whereType<String>()
-                    .where((s) => s.trim().isNotEmpty)
-                    .join(' ');
-              } catch (_) {
-                return '';
-              }
-            });
+    try {
+      await for (final snapshot in query.snapshots(
+        includeMetadataChanges: true,
+      )) {
+        if (uid != actor) throw StateError('La sesión cambió.');
+        final names = <String, Future<String>>{};
+        final records = await Future.wait(
+          snapshot.docs.map((d) async {
+            final data = d.data();
+            data['from_cache'] =
+                snapshot.metadata.isFromCache ||
+                snapshot.metadata.hasPendingWrites;
+            if (employeeId == null && data['id_repartidor'] is String) {
+              final id = data['id_repartidor'] as String;
+              data['repartidor_nombre'] = await names.putIfAbsent(id, () async {
+                try {
+                  final employee = (await db.doc('empleado/$id').get()).data();
+                  return [employee?['nombre'], employee?['apellido']]
+                      .whereType<String>()
+                      .where((s) => s.trim().isNotEmpty)
+                      .join(' ');
+                } catch (_) {
+                  return '';
+                }
+              });
+            }
+            if (data['schema_version'] != 'spark_logistics_v1') {
+              final details = await d.reference
+                  .collection('detalle_entrega')
+                  .get();
+              data['detalles_historicos'] = details.docs
+                  .map((line) => line.data())
+                  .toList();
+            }
+            return DeliveryRecord(d.id, data);
+          }),
+        );
+        if (uid != actor) throw StateError('La sesión cambió.');
+        final filtered = _filterDriver(records, employeeId, actor);
+        if (isDriver) {
+          try {
+            await cache.replaceAll(actor, filtered);
+          } catch (error) {
+            debugPrint(
+              'No se pudo guardar la caché de entregas: ${error.runtimeType}',
+            );
           }
-          if (data['schema_version'] != 'spark_logistics_v1') {
-            final details = await d.reference
-                .collection('detalle_entrega')
-                .get();
-            data['detalles_historicos'] = details.docs
-                .map((line) => line.data())
-                .toList();
-          }
-          return DeliveryRecord(d.id, data);
-        }),
-      );
-      if (uid != actor) throw StateError('La sesión cambió.');
-      yield records
-          .where(
-            (record) =>
-                employeeId == null ||
-                (record.data['id_repartidor'] == employeeId &&
-                    (record.data['repartidor_uid'] == null ||
-                        record.data['repartidor_uid'] == actor)),
-          )
-          .toList();
+        }
+        yield filtered;
+      }
+    } on FirebaseException catch (error) {
+      // Si ya se emitió la caché, se conserva la pantalla operativa. Si no,
+      // el error se propaga para que la vista muestre su estado de error.
+      if (!isDriver ||
+          !emittedCache ||
+          ![
+            'unavailable',
+            'deadline-exceeded',
+            'network-request-failed',
+          ].contains(error.code)) {
+        rethrow;
+      }
     }
   }
 
+  List<DeliveryRecord> _filterDriver(
+    List<DeliveryRecord> records,
+    String? employeeId,
+    String actor,
+  ) => records
+      .where(
+        (record) =>
+            employeeId == null ||
+            (record.data['id_repartidor'] == employeeId &&
+                (record.data['repartidor_uid'] == null ||
+                    record.data['repartidor_uid'] == actor)),
+      )
+      .toList();
+
   @override
   Future<void> assign(PharmacyOrder order, String employeeId) async {
+    if (session.needsRevalidation) {
+      throw StateError(
+        'La sesión debe validarse con el servidor antes de escribir.',
+      );
+    }
     if (order.schemaVersion == 'transactional_multi_v1') {
       await OrderGateway().call('assignMultiOrder', {
         'orderId': order.documentId,
@@ -179,6 +238,11 @@ class FirestoreLogisticsDataSource implements LogisticsRepository {
     String reason = '',
     String note = '',
   }) async {
+    if (session.needsRevalidation) {
+      throw StateError(
+        'La sesión debe validarse con el servidor antes de escribir.',
+      );
+    }
     final actor = uid;
     if (delivery.data['schema_version'] == 'transactional_logistics_v1') {
       await OrderGateway().call('transitionMultiDelivery', {

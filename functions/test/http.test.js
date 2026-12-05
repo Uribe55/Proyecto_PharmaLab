@@ -8,6 +8,7 @@ const {getFirestore, Timestamp} = require("firebase-admin/firestore");
 const {initializeTestEnvironment, assertFails, assertSucceeds} = require("@firebase/rules-unit-testing");
 const {doc, setDoc, updateDoc, getDoc, writeBatch, serverTimestamp} = require("firebase/firestore");
 const {createServer} = require("../src/http_app");
+const notifications = require("../src/notifications");
 const {configuration} = require("../src/server");
 assert.match(process.env.FIRESTORE_EMULATOR_HOST || "", /^127\.0\.0\.1:(8080|8085)$/);
 assert.match(process.env.FIREBASE_AUTH_EMULATOR_HOST || "", /^127\.0\.0\.1:(9099|9098)$/);
@@ -22,6 +23,14 @@ async function call(path, role = "cliente", body, extra = {}) {
 }
 const order = (operationId = "operation-http", quantity = 7) => ({operationId, addressId: "DIR001", notes: "",
   items: [{productId: "P1", quantity, expectedPriceCents: 1000}, {productId: "P2", quantity: 1, expectedPriceCents: 2000}]});
+async function waitFor(predicate, timeout = 3000) {
+  const started = Date.now();
+  while (Date.now() - started < timeout) {
+    if (await predicate()) return;
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  throw new Error("Tiempo de espera agotado.");
+}
 before(async () => {
   env = await initializeTestEnvironment({projectId, firestore: {host: "127.0.0.1", port: Number(process.env.FIRESTORE_EMULATOR_HOST.split(':')[1]),
     rules: fs.readFileSync("../firestore.render.rules", "utf8")}});
@@ -139,6 +148,42 @@ test("reglas Render bloquean bypass de clientes y conservan lectura de roles", a
   const client = env.authenticatedContext(identities.cliente.uid).firestore();
   await assertFails(updateDoc(doc(client, "lotes_productos/L1"), {cantidad_disponible: 100}));
 });
+test("dispositivos FCM: solo el UID propietario registra su instalación", async () => {
+  const client = env.authenticatedContext(identities.cliente.uid).firestore();
+  await assertSucceeds(setDoc(doc(client, "dispositivos_fcm/FID_OWN"), {
+    uid: identities.cliente.uid, activo: true, plataforma: "android", actualizado: serverTimestamp(),
+  }));
+  const other = env.authenticatedContext(identities.otro.uid).firestore();
+  await assertFails(setDoc(doc(other, "dispositivos_fcm/FID_FOREIGN"), {
+    uid: identities.cliente.uid, activo: true, plataforma: "android", actualizado: serverTimestamp(),
+  }));
+  await assertFails(getDoc(doc(other, "dispositivos_fcm/FID_OWN")));
+});
+
+test("dispositivos FCM: un documento por cuenta evita el bloqueo tras logout sin red", async () => {
+  const a = env.authenticatedContext(identities.cliente.uid).firestore();
+  // Cuenta A activa con el documento histórico (ID = FID) y su documento por cuenta.
+  await assertSucceeds(setDoc(doc(a, "dispositivos_fcm/FID_OFFLINE"), {
+    uid: identities.cliente.uid, activo: true, plataforma: "android", actualizado: serverTimestamp(),
+  }));
+  await assertSucceeds(setDoc(doc(a, `dispositivos_fcm/FID_OFFLINE__${identities.cliente.uid}`), {
+    uid: identities.cliente.uid, fid: "FID_OFFLINE", activo: true, plataforma: "android", actualizado: serverTimestamp(),
+  }));
+  const b = env.authenticatedContext(identities.otro.uid).firestore();
+  // B no puede reclamar el documento histórico activo de A...
+  await assertFails(setDoc(doc(b, "dispositivos_fcm/FID_OFFLINE"), {
+    uid: identities.otro.uid, activo: true, plataforma: "android", actualizado: serverTimestamp(),
+  }));
+  // ...pero sí puede registrar su propio documento por cuenta.
+  await assertSucceeds(setDoc(doc(b, `dispositivos_fcm/FID_OFFLINE__${identities.otro.uid}`), {
+    uid: identities.otro.uid, fid: "FID_OFFLINE", activo: true, plataforma: "android", actualizado: serverTimestamp(),
+  }));
+  // Tampoco puede modificar el documento por cuenta de A.
+  await assertFails(updateDoc(doc(b, `dispositivos_fcm/FID_OFFLINE__${identities.cliente.uid}`), {
+    activo: false, actualizado: serverTimestamp(),
+  }));
+});
+
 test("límite de cuerpo, CORS y límite por usuario", async () => {
   assert.equal((await call("/api/orders", "cliente", {...order(), notes: "x".repeat(70000)})).status, 400);
   assert.equal((await call("/api/orders", "cliente", order(), {Origin: "https://malicioso.invalid"})).status, 403);
@@ -171,6 +216,116 @@ test("respuesta perdida después del commit se recupera sin duplicar el pedido",
     assert.equal((await db.collection("pedidos").get()).size, 1);
     assert.equal((await db.doc("lotes_productos/L2").get()).get("cantidad_disponible"), 3);
   } finally { await new Promise((resolve) => interruptedServer.close(resolve)); }
+});
+
+test("emisor FCM encola una vez y envía solo al UID destinatario", async () => {
+  const sent = [];
+  const messaging = {send: async (message) => { sent.push(message); return "message-id"; }};
+  const notifyServer = createServer({db, auth: getAuth(app), limit: 600, messaging});
+  await new Promise((resolve) => notifyServer.listen(0, "127.0.0.1", resolve));
+  const notifyBase = `http://127.0.0.1:${notifyServer.address().port}`;
+  const notify = async (path, role, body) => {
+    const response = await fetch(notifyBase + path, {method: "POST",
+      headers: {Authorization: `Bearer ${identities[role].token}`, "Content-Type": "application/json"},
+      body: JSON.stringify(body)});
+    return {status: response.status, body: await response.json()};
+  };
+  try {
+    await db.doc("dispositivos_fcm/FID_CLIENT").set({uid: identities.cliente.uid, activo: true});
+    await db.doc("dispositivos_fcm/FID_OTHER").set({uid: identities.otro.uid, activo: true});
+    assert.equal((await notify("/api/orders", "cliente", order("notify-1"))).status, 200);
+    assert.equal((await notify("/api/orders", "cliente", order("notify-1"))).status, 200);
+    await waitFor(() => sent.length >= 1);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].fid, "FID_CLIENT");
+    assert.equal(sent[0].data.uid, identities.cliente.uid);
+    assert.equal(sent[0].data.pedido_numero, "PED002");
+    // Mensaje solo de datos: Android no puede mostrarlo sin pasar por el
+    // filtro de UID del cliente.
+    assert.equal(sent[0].notification, undefined);
+    assert.equal(sent[0].android.priority, "high");
+    assert.equal(sent[0].data.mensaje, "Pedido PED002 recibido y en revisión.");
+    const outbox = await db.collection("notificaciones_outbox").get();
+    assert.equal(outbox.size, 1);
+    assert.equal(outbox.docs[0].get("estado_envio"), "enviado");
+  } finally {
+    await new Promise((resolve) => notifyServer.close(resolve));
+  }
+});
+
+test("recupera eventos varados en enviando tras un reinicio de Render", async () => {
+  const sent = [];
+  const messaging = {send: async (message) => { sent.push(message); return "message-id"; }};
+  await db.doc("dispositivos_fcm/FID_RECOVER").set({uid: identities.cliente.uid, activo: true});
+  const old = Timestamp.fromMillis(Date.now() - notifications.CLAIM_TIMEOUT_MS - 60_000);
+  await db.doc("notificaciones_outbox/EVT_RECOVER").set({
+    tipo: "pedido_estado", pedido_id: "ORD_R", estado_pedido: "aprobado",
+    uid: identities.cliente.uid, numero_comercial: "PED900", titulo: "PharmaLab",
+    mensaje: "Pedido PED900 aprobado.", estado_envio: "enviando", intentos: 1,
+    creado_en: old, siguiente_intento: old, actualizado_en: old,
+  });
+  const result = await notifications.dispatchPending(db, messaging, {limit: 10});
+  assert.equal(result.processed, 1);
+  assert.equal(sent.length, 1);
+  const recovered = await db.doc("notificaciones_outbox/EVT_RECOVER").get();
+  assert.equal(recovered.get("estado_envio"), "enviado");
+});
+
+test("no roba un envío en curso que aún no venció", async () => {
+  const sent = [];
+  const messaging = {send: async (message) => { sent.push(message); return "message-id"; }};
+  await db.doc("dispositivos_fcm/FID_LIVE").set({uid: identities.cliente.uid, activo: true});
+  const now = Timestamp.fromMillis(Date.now());
+  await db.doc("notificaciones_outbox/EVT_LIVE").set({
+    tipo: "pedido_estado", pedido_id: "ORD_L", estado_pedido: "aprobado",
+    uid: identities.cliente.uid, numero_comercial: "PED901", titulo: "PharmaLab",
+    mensaje: "Pedido PED901 aprobado.", estado_envio: "enviando", intentos: 1,
+    creado_en: now, siguiente_intento: now, actualizado_en: now,
+  });
+  const result = await notifications.dispatchPending(db, messaging, {limit: 10});
+  assert.equal(result.processed, 0);
+  assert.equal(sent.length, 0);
+  assert.equal((await db.doc("notificaciones_outbox/EVT_LIVE").get()).get("estado_envio"), "enviando");
+});
+
+test("envía una sola notificación aunque existan documento histórico y por cuenta", async () => {
+  const sent = [];
+  const messaging = {send: async (message) => { sent.push(message); return "message-id"; }};
+  const uid = identities.cliente.uid;
+  await db.doc("dispositivos_fcm/FID_DUP").set({uid, activo: true, plataforma: "android"});
+  await db.doc(`dispositivos_fcm/FID_DUP__${uid}`).set({uid, fid: "FID_DUP", activo: true, plataforma: "android"});
+  const now = Timestamp.fromMillis(Date.now());
+  await db.doc("notificaciones_outbox/EVT_DUP").set({
+    tipo: "pedido_estado", pedido_id: "ORD_D", estado_pedido: "aprobado",
+    uid, numero_comercial: "PED902", titulo: "PharmaLab",
+    mensaje: "Pedido PED902 aprobado.", estado_envio: "pendiente", intentos: 0,
+    creado_en: now, siguiente_intento: now, actualizado_en: now,
+  });
+  const result = await notifications.dispatchPending(db, messaging, {limit: 10});
+  assert.equal(result.processed, 1);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].fid, "FID_DUP");
+  assert.equal(sent[0].data.uid, uid);
+});
+
+test("dispositivos FCM: una instalación desactivada puede reasociarse a otra cuenta", async () => {
+  const first = env.authenticatedContext(identities.cliente.uid).firestore();
+  await assertSucceeds(setDoc(doc(first, "dispositivos_fcm/FID_SWITCH"), {
+    uid: identities.cliente.uid, activo: true, plataforma: "android", actualizado: serverTimestamp(),
+  }));
+  await assertSucceeds(updateDoc(doc(first, "dispositivos_fcm/FID_SWITCH"), {
+    activo: false, actualizado: serverTimestamp(),
+  }));
+  const second = env.authenticatedContext(identities.otro.uid).firestore();
+  await assertSucceeds(setDoc(doc(second, "dispositivos_fcm/FID_SWITCH"), {
+    uid: identities.otro.uid, activo: true, plataforma: "android", actualizado: serverTimestamp(),
+  }));
+  // Una instalación activa no puede ser reclamada por un tercero.
+  const third = env.authenticatedContext(identities.vendedor.uid).firestore();
+  await assertFails(setDoc(doc(third, "dispositivos_fcm/FID_SWITCH"), {
+    uid: identities.vendedor.uid, activo: true, plataforma: "android", actualizado: serverTimestamp(),
+  }));
 });
 
 test("npm start ejecuta el servidor real con configuración demo segura", async () => {

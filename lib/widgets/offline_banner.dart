@@ -7,12 +7,19 @@ import '../theme/app_theme.dart';
 class OfflineBanner extends StatelessWidget {
   const OfflineBanner({super.key});
 
-  void _sync(BuildContext context) {
-    final synced = SyncService.instance.syncNow();
+  Future<void> _sync(BuildContext context) async {
+    final sync = SyncService.instance;
+    final synced = await sync.sync();
+    if (!context.mounted) return;
+    final conflicts = sync.pending
+        .where((item) => item.conflict != null)
+        .length;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          synced == 0
+          conflicts > 0
+              ? 'Se sincronizaron $synced entregas. $conflicts necesitan revisión.'
+              : synced == 0
               ? 'No había entregas por sincronizar.'
               : synced == 1
               ? 'Se sincronizó 1 entrega.'
@@ -20,6 +27,12 @@ class OfflineBanner extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  void _discardConflicts(BuildContext context) {
+    SyncService.instance.discardConflicts();
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('Conflictos descartados.')));
   }
 
   @override
@@ -33,6 +46,9 @@ class OfflineBanner extends StatelessWidget {
         }
 
         final offline = sync.isOffline;
+        final conflicts = sync.pending
+            .where((item) => item.conflict != null)
+            .length;
         return Container(
           width: double.infinity,
           margin: const EdgeInsets.only(bottom: 16),
@@ -59,6 +75,8 @@ class OfflineBanner extends StatelessWidget {
                     Text(
                       offline
                           ? 'Trabajando sin conexión'
+                          : conflicts > 0
+                          ? 'Sincronización con conflictos'
                           : 'Sincronización pendiente',
                       style: TextStyle(
                         fontSize: 11.5,
@@ -73,6 +91,10 @@ class OfflineBanner extends StatelessWidget {
                       offline
                           ? 'Tus entregas se guardarán en el teléfono y se '
                                 'sincronizarán al volver la señal.'
+                          : conflicts > 0
+                          ? 'Tienes ${sync.pendingCount} '
+                                '${sync.pendingCount == 1 ? 'entrega' : 'entregas'} '
+                                'guardadas; $conflicts ya no se pueden aplicar.'
                           : 'Tienes ${sync.pendingCount} '
                                 '${sync.pendingCount == 1 ? 'entrega' : 'entregas'} '
                                 'registradas sin conexión.',
@@ -88,20 +110,41 @@ class OfflineBanner extends StatelessWidget {
                 ),
               ),
               if (!offline && sync.pendingCount > 0)
-                TextButton(
-                  onPressed: () => _sync(context),
-                  style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    minimumSize: Size.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                  child: const Text(
-                    'Sincronizar',
-                    style: TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w700,
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    TextButton(
+                      onPressed: () => _sync(context),
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      child: const Text(
+                        'Sincronizar',
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     ),
-                  ),
+                    if (conflicts > 0)
+                      TextButton(
+                        onPressed: () => _discardConflicts(context),
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        child: const Text(
+                          'Descartar',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
             ],
           ),

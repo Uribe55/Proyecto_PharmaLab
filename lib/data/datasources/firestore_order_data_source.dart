@@ -29,7 +29,7 @@ class FirestoreOrderDataSource
   String get _uid =>
       _session.uid ?? (throw StateError('Sesión no identificada.'));
   @override
-  bool get confirmationEnabled => true;
+  bool get confirmationEnabled => !FirebaseEnvironment.sparkDirectBlocked;
   @override
   bool get supportsMultipleProducts => FirebaseEnvironment.multiOrdersEnabled;
   @override
@@ -37,6 +37,14 @@ class FirestoreOrderDataSource
 
   @override
   Future<PharmacyOrder> confirm(Map<String, dynamic> request) async {
+    if (FirebaseEnvironment.sparkDirectBlocked) {
+      throw const RemoteOrderException(
+        'El despliegue está configurado para Render, pero falta '
+        'PHARMALAB_API_URL. Configura la URL del backend o autoriza Spark '
+        'explícitamente con PHARMALAB_ALLOW_SPARK=true.',
+        definitive: true,
+      );
+    }
     if (supportsMultipleProducts) {
       final uid = _uid, farm = _farm;
       final response = await OrderGateway().call('confirmOrder', request);

@@ -1157,7 +1157,60 @@ service cloud.firestore {
           || getAfter(/databases/$(database)/documents/entregas/$(id)/detalle_entrega/DENT001).data == logisticsDetail(before, true));
     }
 
-    // 9. DENEGAR TODO LO NO AUTORIZADO
+    // 9. DISPOSITIVOS FCM
+    // ============================================
+
+    // Cada instalación conserva un documento por cuenta (ID compuesto). El
+    // documento histórico con ID = FID se mantiene por compatibilidad. Solo el
+    // dueño del documento puede registrarlo o desactivarlo; el backend usa
+    // Admin para emitir.
+    match /dispositivos_fcm/{fid} {
+      allow get: if signedIn() && resource.data.uid == request.auth.uid;
+
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly([
+          'uid', 'fid', 'activo', 'plataforma', 'actualizado'
+        ])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.activo == true
+        && request.resource.data.plataforma is string
+        && request.resource.data.plataforma.size() > 0
+        && request.resource.data.plataforma.size() <= 20
+        && (!request.resource.data.keys().hasAny(['fid'])
+          || (request.resource.data.fid is string
+            && request.resource.data.fid.size() > 0
+            && request.resource.data.fid.size() <= 4096))
+        && request.resource.data.actualizado == request.time;
+
+      allow update: if signedIn()
+        && request.resource.data.keys().hasOnly([
+          'uid', 'fid', 'activo', 'plataforma', 'actualizado'
+        ])
+        && request.resource.data.uid == request.auth.uid
+        // El dueño conserva o desactiva su vínculo sin cambiar de UID. Una
+        // instalación previamente desactivada puede reasociarse a otra cuenta
+        // (cambio de usuario en el mismo teléfono); una activa, nunca.
+        && (
+          (resource.data.uid == request.auth.uid
+            && request.resource.data.uid == resource.data.uid)
+          || (resource.data.activo == false
+            && request.resource.data.activo == true)
+        )
+        && request.resource.data.activo is bool
+        && request.resource.data.plataforma is string
+        && request.resource.data.plataforma.size() > 0
+        && request.resource.data.plataforma.size() <= 20
+        && (!request.resource.data.keys().hasAny(['fid'])
+          || (request.resource.data.fid is string
+            && request.resource.data.fid.size() > 0
+            && request.resource.data.fid.size() <= 4096))
+        && request.resource.data.actualizado == request.time;
+
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+      allow list: if false;
+    }
+
+    // 10. DENEGAR TODO LO NO AUTORIZADO
     // ============================================
 
     match /{document=**} {

@@ -6,7 +6,7 @@ Aplicación Flutter para pedidos y entregas de una distribuidora de insumos méd
 
 El usuario confirmó en teléfono físico con Firebase real: altas correlativas de productos y categorías, registro de lotes, edición de productos, eliminación de `unidadMedida` conservando `unidad_medida` e historial del cliente. También confirmó publicación de reglas actualizadas y creación manual del índice `pedidos: id_cliente ASC, fecha_pedido DESC`, con historial sin errores. No reimplementar estas funciones ni repetir su publicación como tarea pendiente.
 
-Última validación automatizada: `flutter analyze` sin observaciones, 224 pruebas Flutter y 23 de reglas/backend aprobadas. Esto no certifica todos los flujos en producción. La nueva evidencia del usuario sustituye estados antiguos de «pendiente de publicación»; no implica que se haya comparado el ruleset remoto con cada archivo local.
+Última validación automatizada (04/12/2026): `flutter analyze` sin observaciones; 276 pruebas Flutter, 67 de backend, 117 de reglas Spark/logística y 33 de reglas Render (493 automatizadas en total); `npm audit` y `npm audit --omit=dev` sin vulnerabilidades; APK debug compilada. Las pruebas físicas cubren sesión offline del repartidor, cola, sincronización, comprobante PDF y canal Android (caso PED010: 2 productos, 25 unidades, Bs 4.100,00, entregado). Siguen pendientes la entrega FCM real con la app cerrada, la caducidad física de sesión, los conflictos no ejercitados y la publicación/despliegue. Esto no certifica todos los flujos en producción. La nueva evidencia del usuario sustituye estados antiguos de «pendiente de publicación»; no implica que se haya comparado el ruleset remoto con cada archivo local.
 
 ## Arquitectura y tecnologías
 

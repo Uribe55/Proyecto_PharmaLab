@@ -20,12 +20,19 @@ class DriverAccountScreen extends StatelessWidget {
 class _OfflineSection extends StatelessWidget {
   const _OfflineSection();
 
-  void _syncNow(BuildContext context) {
-    final synced = SyncService.instance.syncNow();
+  Future<void> _syncNow(BuildContext context) async {
+    final sync = SyncService.instance;
+    final synced = await sync.sync();
+    if (!context.mounted) return;
+    final conflicts = sync.pending
+        .where((item) => item.conflict != null)
+        .length;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          synced == 0
+          conflicts > 0
+              ? 'Se sincronizaron $synced entregas. $conflicts necesitan revisión.'
+              : synced == 0
               ? 'No había entregas pendientes de sincronizar.'
               : synced == 1
               ? 'Se sincronizó 1 entrega con el sistema.'
@@ -48,7 +55,7 @@ class _OfflineSection extends StatelessWidget {
             children: [
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                value: sync.isOffline,
+                value: sync.manualOffline,
                 onChanged: sync.setOffline,
                 activeThumbColor: AppColors.surface,
                 activeTrackColor: AppColors.primary,
@@ -124,14 +131,38 @@ class _OfflineSection extends StatelessWidget {
                                 ),
                               ),
                               Text(
-                                item.delivered ? 'Entregado' : 'Fallida',
-                                style: AppText.meta.copyWith(fontSize: 10),
+                                item.conflict != null
+                                    ? 'Conflicto'
+                                    : switch (item.remoteState ??
+                                          (item.delivered
+                                              ? 'entregado'
+                                              : 'fallida')) {
+                                        'en_ruta' => 'En ruta',
+                                        'entregado' => 'Entregado',
+                                        _ => 'Fallida',
+                                      },
+                                style: AppText.meta.copyWith(
+                                  fontSize: 10,
+                                  color: item.conflict != null
+                                      ? AppColors.danger
+                                      : null,
+                                ),
                               ),
                             ],
                           ),
                         ),
                       ],
                       const SizedBox(height: 10),
+                      if (sync.hasConflicts) ...[
+                        SizedBox(
+                          width: double.infinity,
+                          child: TextButton(
+                            onPressed: sync.discardConflicts,
+                            child: const Text('Descartar conflictos'),
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                      ],
                       SizedBox(
                         width: double.infinity,
                         child: OutlinedButton.icon(

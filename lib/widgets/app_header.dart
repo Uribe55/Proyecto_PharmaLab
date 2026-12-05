@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import 'notification_bell.dart';
 import 'user_avatar.dart';
 import 'pharma_logo.dart';
 
@@ -38,6 +39,7 @@ class AppTabHeader extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 12),
+                if (showAvatar) const NotificationBell(),
                 if (showAvatar) const UserAvatar(),
                 ...?actions,
               ],
@@ -73,6 +75,7 @@ class AppTabHeader extends StatelessWidget {
               ),
             ),
           ),
+          if (showAvatar) const NotificationBell(),
           if (actions != null)
             ...actions!
           else
