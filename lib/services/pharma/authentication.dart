@@ -67,6 +67,27 @@ mixin _PharmaAuthentication on _PharmaServiceState {
         return 'El perfil no tiene un rol válido.';
       }
 
+      final credentialState = accountData['credencial_estado'] ?? 'normal';
+      final minimumAuthTime = accountData['credencial_desde'];
+      if (userRole.isEmployee && minimumAuthTime is int && minimumAuthTime > 0) {
+        final result = await user.getIdTokenResult();
+        final authTime = result.authTime;
+        if (authTime == null || authTime.millisecondsSinceEpoch ~/ 1000 < minimumAuthTime) {
+          return 'La sesión todavía no es válida. Vuelve a iniciar sesión.';
+        }
+      }
+      if (userRole.isEmployee && credentialState != 'normal') {
+        if (credentialState != 'temporal') {
+          return 'La cuenta tiene una operación de credenciales pendiente. Contacta al administrador.';
+        }
+        // Conserva Auth exclusivamente para el endpoint de cambio. No carga
+        // un usuario de aplicación ni abre las pantallas protegidas.
+        _passwordChangeRequired = true;
+        success = true;
+        notifyListeners();
+        return null;
+      }
+
       final accountEmail = (user.email ?? email).trim();
       if (userRole == UserRole.cliente) {
         final pharmacies = await _db
@@ -109,6 +130,9 @@ mixin _PharmaAuthentication on _PharmaServiceState {
           phone: profile.phone,
           role: UserRole.cliente,
           active: true,
+          tieneDeudaVencida:
+              accountData['tiene_deuda_vencida'] == true ||
+              data['tiene_deuda_vencida'] == true,
         );
       } else {
         final employees = await _db
@@ -146,6 +170,7 @@ mixin _PharmaAuthentication on _PharmaServiceState {
       _products.clear();
       _orders.clear();
       success = true;
+      _watchClientCommercialStatus();
       notifyListeners();
       return null;
     } on FirebaseAuthException catch (e) {
@@ -179,6 +204,10 @@ mixin _PharmaAuthentication on _PharmaServiceState {
   Future<String?> recoverPassword(String email) async {
     if (!usesFirebase) {
       return 'La recuperación de contraseña requiere conexión a Firebase.';
+    }
+    final normalized = email.trim().toLowerCase();
+    if (RegExp(r'@(ven|rep|admin)\.pharma\.com$').hasMatch(normalized)) {
+      return 'Para recuperar una cuenta de empleado, contacta al administrador de PharmaLab.';
     }
     try {
       await _auth.sendPasswordResetEmail(email: email.trim());

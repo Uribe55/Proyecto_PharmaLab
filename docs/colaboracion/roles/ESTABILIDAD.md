@@ -8,7 +8,7 @@ No reimplementar altas correlativas de productos/categorías, alta de lotes, edi
 
 ## Pendientes
 
-1. Auditar alcance faltante de gestión de farmacias y estado de cuenta; distinguir pantallas existentes de operaciones aún no verificadas.
+1. Bloque 2 de farmacias/cuenta implementado y probado automáticamente: revisar `../PROGRESO.md` y `../../BLOQUE_2_FARMACIAS_GUIA.txt`. Pendiente publicación autorizada de las nuevas reglas y validación física, sin repetir la implementación.
 2. Resolver brechas de recuperación de contraseñas de empleados con el modelo real de acceso; no exponer contraseñas ni asumir que correos institucionales ficticios reciben mensajes.
 3. Validar pedidos múltiples, cancelación/restitución única, FEFO e integración logística existente en emuladores; registrar pendientes de teléfono por separado.
 4. Revisar permisos y preparar APK release firmado tras integración; mantener claves fuera del repositorio.

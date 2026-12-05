@@ -1,0 +1,131 @@
+Bloque 2 — gestión de farmacias y estado de cuenta
+04/12/2026 · rama local feature/estabilidad · base 92e8306
+
+QUÉ EXISTÍA Y SE CONSERVÓ
+Gestión de usuarios, alta correlativa de farmacia, validación/reserva de NIT,
+catálogo, historial cliente y validación de deuda del backend en orders.js.
+No se reimplementaron. No se modificó orders.js ni el índice de pedidos.
+
+BRECHAS Y CAMBIOS
+La carga remota de usuarios omitía el perfil comercial. updateUser interpretaba
+clientes sin ese perfil como usuarios internos y el guardado solo escribía en
+usuarios. setUserActive también cambiaba únicamente ese documento. No había
+operación administrativa real de deuda, reglas para ella ni auditoría.
+
+Ahora Usuarios permite buscar por nombre comercial/NIT y abrir el mismo
+formulario para consultar nombre comercial, NIT de solo lectura, responsable,
+teléfono, dirección fiscal y pedidos de esa farmacia. El historial aprovecha el
+índice existente y carga ventanas acumulativas de 50; abre el detalle existente.
+No se agregó una pantalla de gestión paralela ni se cambió el tema.
+
+El guardado administrativo usa AdminPharmacyRepository con Firestore SDK,
+lectura del servidor y transacción: usuario + farmacia + evento de auditoría.
+Conserva estado/tiene_deuda_vencida iguales, sincroniza contacto y no cambia
+NIT, correo Auth, rol, vínculo ni contadores. Si cambió la farmacia desde que
+se abrió el formulario, pide volver a abrirla para evitar sobrescritura.
+Motivo obligatorio (hasta 500 caracteres), fecha serverTimestamp y UID admin.
+El evento conserva flags previos de ambos documentos y el estado nuevo.
+
+Ruta nueva justificada para auditoría:
+farmacia_cliente/{FARM}/historial_comercial/{evento}
+Puntero mínimo en usuario:
+ultimo_cambio_comercial: {farmacia_id: FARM, evento_id: evento}
+Ese puntero permite a las reglas validar el par sin duplicar el perfil comercial.
+No hay una nueva bandera de deuda ni migración de datos reales.
+
+setDebtStatus sigue siendo exclusivamente demo y no escribe Firestore.
+El cliente Firebase ve el estado de cuenta de solo lectura; el interruptor de
+simulación solo existe en demo. El login combina deuda de usuario/farmacia.
+Una suscripción de sesión al usuario refleja cambios comerciales auditados
+confirmados por servidor, sin restaurar sesiones ni tocar carrito/offline.
+Se cancela al cerrar/cambiar sesión. Fallos de lectura no regularizan la cuenta.
+
+Reglas locales en firestore.rules y firestore.render.rules:
+- Solo administrador activo puede guardar el cambio comercial.
+- Debe escribir el par coherente y un evento nuevo con actor/fecha válidos.
+- No se permite alterar NIT, vínculo o rol mediante esta operación.
+- Clientes/otros roles no pueden editar estado/deuda ni escribir auditorías.
+- Eventos administrativos no se pueden modificar o eliminar.
+- Deuda no equivale a cuenta inactiva: conserva catálogo e historial propios.
+
+ARCHIVOS
+lib/models/admin_pharmacy.dart (nuevo), lib/models/app_user.dart (comentario)
+lib/data/repositories/admin_pharmacy_repository.dart (nuevo)
+lib/services/pharma_service.dart (imports)
+lib/services/pharma/{users,authentication,service_state,pharmacy_registration}.dart
+lib/screens/administrador/{admin_users_screen,admin_user_form_screen}.dart
+lib/screens/administrador/widgets/admin_pharmacy_orders.dart (nuevo)
+lib/screens/cliente_farmacia/profile_screen.dart (solo estado comercial)
+firestore.rules, firestore.render.rules
+test/admin_pharmacy_test.dart (nuevo)
+functions/test/admin_pharmacy.rules.cjs (nuevo), functions/test/orders.test.js
+docs/colaboracion/{PLAN_TRABAJO,PROGRESO,MODELO_DATOS}.md
+docs/colaboracion/roles/ESTABILIDAD.md y este informe
+
+VALIDACIÓN
+flutter analyze: sin observaciones en la comprobación final.
+flutter test: 227 aprobadas.
+Revisión dirigida final de administración/farmacia/historial/cliente: 15 aprobadas.
+Nueva suite de reglas comerciales Spark: 6 aprobadas.
+Variante comercial Render + regresiones inventario/historial/empleados: 41 aprobadas.
+Regresión de Spark checkout: 58 aprobadas, incluido bloqueo por deuda en ambas rutas.
+Backend dirigido: 2 aprobadas, preservación idempotente, rechazo sin stock/contador
+y compra habilitada después de regularizar. orders.js no cambió.
+El contrato de escritura se ejercitó con SDK JavaScript y reglas en Firestore
+Emulator; la ruta Dart está implementada, pero su ejecución en teléfono real
+queda pendiente. No se afirma validación productiva del bloque nuevo.
+
+Comandos desde la raíz:
+flutter analyze
+flutter test
+
+Con Firestore Emulator aislado escuchando 127.0.0.1:8085 y datos ficticios,
+desde functions/ (no ejecutar contra producción):
+$env:FIRESTORE_EMULATOR_HOST='127.0.0.1:8085'
+node --test --test-concurrency=1 test/admin_pharmacy.rules.cjs
+$env:PHARMACY_RENDER='1'
+node --test --test-concurrency=1 test/admin_pharmacy.rules.cjs test/admin_inventory.rules.cjs test/client_tracking.rules.cjs test/employees.rules.cjs
+Remove-Item Env:PHARMACY_RENDER
+node --test --test-concurrency=1 test/spark_checkout.rules.cjs
+$env:FIREBASE_AUTH_EMULATOR_HOST='127.0.0.1:9098'
+node --test --test-concurrency=1 --test-name-pattern='cuenta con deuda|deuda en farmacia' test/orders.test.js
+Remove-Item Env:FIREBASE_AUTH_EMULATOR_HOST
+Remove-Item Env:FIRESTORE_EMULATOR_HOST
+
+La variable Auth es exigida por las guardas del archivo de pruebas backend;
+los dos casos seleccionados no llaman a Auth ni a Functions. No se ejecutó la
+suite de callables. Para iniciar Firestore usar la guía docs/colaboracion/PRUEBAS.md.
+
+PRUEBA DESDE TELÉFONO — PENDIENTE DE AUTORIZACIÓN
+Estas comprobaciones sí cambian datos de la farmacia elegida y la confirmación
+final crea un pedido real. Reservarlas para una sesión expresamente autorizada.
+Antes de probar guardados reales deben revisarse y publicarse con autorización
+las nuevas reglas de este bloque, eligiendo la variante correcta para el flujo
+actual. Las reglas que el usuario publicó previamente no incluyen este cambio.
+No se publicó ninguna variante aquí; no es necesario desplegar Render para él.
+
+flutter devices
+flutter run -d <ID_DEL_TELEFONO> -t lib/main.dart
+Conservar el --dart-define=PHARMALAB_API_URL=... que ya usas para Render.
+
+1. Admin > Usuarios > cliente. Verificar nombre comercial, NIT, responsable,
+   teléfono, dirección y pedidos exclusivos de la farmacia. NIT/correo no editables.
+2. Editar un dato de contacto con motivo. Guardar y volver a abrir; verificar
+   persistencia en Firebase y coherencia entre ambos documentos, no solo en demo.
+3. Mantener Cuenta activa encendida y activar Deuda vencida con motivo. Guardar.
+   Revisar ambos flags en Firestore y el evento con fecha, UID admin y antecedentes.
+4. En otra sesión cliente comprobar que catálogo e historial siguen disponibles,
+   que no existe el interruptor de simulación y que no puede confirmar compras.
+   Verificar que el rechazo no descuenta stock ni consume números.
+5. Admin: desmarcar Deuda vencida con motivo de regularización. Verificar evento
+   nuevo y flags false en ambos documentos. Cliente online debe reflejar el cambio;
+   si se cerró la app, volver a entrar. Una compra nueva solo se confirma cuando
+   se autorice también esa operación de prueba.
+6. Opcional en la misma sesión autorizada: desactivar/reactivar la cuenta con
+   motivos y comprobar ambos estados. No confundir este bloqueo con la deuda.
+7. Intentar guardar sin motivo; debe impedirlo. Si se abrió un formulario viejo,
+   comprobar que una edición comercial concurrente exige recargar antes de guardar.
+
+No se modificaron datos reales, no hubo publicación de reglas/índices, despliegue
+Render, push o merge durante la implementación. Las pruebas físicas de este
+bloque siguen pendientes y no sustituyen los antecedentes PROD ya registrados.

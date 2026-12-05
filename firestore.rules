@@ -9,7 +9,16 @@ service cloud.firestore {
     // ============================================
 
     function signedIn() {
-      return request.auth != null;
+      return request.auth != null && (
+        !exists(/databases/$(database)/documents/usuarios/$(request.auth.uid))
+        || credentialAllowed(get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data)
+      );
+    }
+
+    function credentialAllowed(data) {
+      return data.get('credencial_estado', 'normal') == 'normal'
+        && (data.get('credencial_desde', 0) == 0
+          || request.auth.token.get('auth_time', 0) >= data.get('credencial_desde', 0));
     }
 
     function activeRole(role) {
@@ -109,10 +118,43 @@ service cloud.firestore {
         && after.ultimo_documento_id.matches('^[A-Za-z0-9]{20}$');
     }
 
+    // Par usuario/farmacia y evento inmutable: no requiere ampliar permisos cliente.
+    function validCommercialChange(farmId, uid) {
+      let u = getAfter(/databases/$(database)/documents/usuarios/$(uid)).data;
+      let f = getAfter(/databases/$(database)/documents/farmacia_cliente/$(farmId)).data;
+      let oldU = get(/databases/$(database)/documents/usuarios/$(uid)).data;
+      let oldF = get(/databases/$(database)/documents/farmacia_cliente/$(farmId)).data;
+      let link = u.ultimo_cambio_comercial;
+      let e = getAfter(/databases/$(database)/documents/farmacia_cliente/$(farmId)/historial_comercial/$(link.evento_id)).data;
+      return activeAdmin() && uid != request.auth.uid
+        && oldU.rol == 'cliente' && u.rol == 'cliente'
+        && oldF.usuario_id == uid && f.usuario_id == uid
+        && link.keys().hasOnly(['farmacia_id', 'evento_id'])
+        && link.farmacia_id == farmId && link.evento_id is string
+        && !exists(/databases/$(database)/documents/farmacia_cliente/$(farmId)/historial_comercial/$(link.evento_id))
+        && u.estado is bool && u.tiene_deuda_vencida is bool
+        && f.estado == u.estado && f.tiene_deuda_vencida == u.tiene_deuda_vencida
+        && u.nombre == f.responsable && u.telefono == f.telefono && u.direccion == f.direccion_fiscal
+        && f.nombre_farmacia is string && f.nombre_farmacia.size() > 0
+        && f.responsable is string && f.responsable.size() > 0
+        && f.telefono is string && f.telefono.size() > 0
+        && f.direccion_fiscal is string && f.direccion_fiscal.size() > 0
+        && e.keys().hasOnly(['usuario_id', 'administrador_uid', 'motivo', 'fecha', 'usuario_anterior', 'farmacia_anterior', 'nuevo'])
+        && e.usuario_id == uid && e.administrador_uid == request.auth.uid
+        && e.fecha == request.time && e.motivo is string && e.motivo.size() > 0 && e.motivo.size() <= 500
+        && e.usuario_anterior == {'estado': oldU.estado, 'tiene_deuda_vencida': oldU.get('tiene_deuda_vencida', false) == true}
+        && e.farmacia_anterior == {'estado': oldF.estado, 'tiene_deuda_vencida': oldF.get('tiene_deuda_vencida', false) == true}
+        && e.nuevo == {'estado': u.estado, 'tiene_deuda_vencida': u.tiene_deuda_vencida};
+    }
     match /usuarios/{uid} {
+      allow update: if activeAdmin() && resource.data.get('rol', '') == 'cliente'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'nombre', 'telefono', 'direccion', 'estado', 'tiene_deuda_vencida', 'ultimo_cambio_comercial'
+        ])
+        && validCommercialChange(request.resource.data.ultimo_cambio_comercial.farmacia_id, uid);
 
       allow get: if (
-        signedIn() && request.auth.uid == uid
+        request.auth != null && request.auth.uid == uid
       ) || activeRole('administrador');
 
       allow list: if activeRole('administrador');
@@ -132,8 +174,10 @@ service cloud.firestore {
       // rol vendedor/repartidor y el vínculo empleado_id. No puede crear ni
       // reasignar administradores, ni convertir clientes en personal.
       allow update: if activeAdmin()
+        && resource.data.get('rol', '') != 'cliente'
         && employeeProfileConsistent(uid)
         && request.auth.uid != uid
+        && (resource.data.get('rol', '') != 'administrador' || request.resource.data.estado == true)
         && request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly([
             'nombre', 'telefono', 'direccion', 'correo',
@@ -206,17 +250,18 @@ service cloud.firestore {
         && request.auth.uid != uid
         && request.resource.data.keys().hasOnly([
           'nombre', 'correo', 'telefono', 'rol', 'estado',
-          'fecha_registro', 'empleado_id'
+          'fecha_registro', 'empleado_id', 'credencial_estado'
         ])
         && request.resource.data.keys().hasAll([
           'nombre', 'correo', 'telefono', 'rol', 'estado',
-          'fecha_registro', 'empleado_id'
+          'fecha_registro', 'empleado_id', 'credencial_estado'
         ])
         && request.resource.data.nombre is string
         && request.resource.data.nombre.size() > 0
         && request.resource.data.correo is string
         && request.resource.data.correo.size() > 0
         && request.resource.data.telefono is string
+        && request.resource.data.credencial_estado == 'temporal'
         && request.resource.data.rol in ['vendedor', 'repartidor', 'administrador']
         && request.resource.data.estado is bool
         && request.resource.data.fecha_registro == request.time
@@ -229,6 +274,11 @@ service cloud.firestore {
 
       allow update, delete: if false;
 
+      match /historial_credenciales/{eventoId} {
+        allow get, list: if activeAdmin();
+        allow write: if false;
+      }
+
       match /operaciones_pedido/{operacionId} {
         allow get: if activeClient()
           && request.auth.uid == uid;
@@ -240,6 +290,19 @@ service cloud.firestore {
     }
 
     match /farmacia_cliente/{farmaciaId} {
+      allow update: if activeAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'nombre_farmacia', 'responsable', 'telefono', 'direccion_fiscal', 'estado', 'tiene_deuda_vencida'
+        ])
+        && validCommercialChange(farmaciaId, resource.data.usuario_id);
+
+      match /historial_comercial/{eventoId} {
+        allow get, list: if activeAdmin();
+        allow create: if activeAdmin()
+          && getAfter(/databases/$(database)/documents/usuarios/$(request.resource.data.usuario_id)).data.ultimo_cambio_comercial.evento_id == eventoId
+          && validCommercialChange(farmaciaId, request.resource.data.usuario_id);
+        allow update, delete: if false;
+      }
 
       allow get, list: if (
         activeClient()
@@ -491,7 +554,7 @@ service cloud.firestore {
         : (id == resource.data.get('empleado_id', id)
           && getAfter(/databases/$(database)/documents/empleado/$(id)).data.usuario_id == uid
           && getAfter(/databases/$(database)/documents/empleado/$(id)).data.estado == data.estado
-          && data.rol == (getAfter(/databases/$(database)/documents/empleado/$(id)).data.cargo == 'Vendedor' ? 'vendedor' : 'repartidor'));
+          && data.rol == (getAfter(/databases/$(database)/documents/empleado/$(id)).data.cargo == 'Vendedor' ? 'vendedor' : (getAfter(/databases/$(database)/documents/empleado/$(id)).data.cargo == 'Administrador' ? 'administrador' : 'repartidor')));
     }
 
     match /empleado/{empleadoId} {

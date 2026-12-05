@@ -19,6 +19,7 @@ Resumen de rutas existentes, no esquema exhaustivo. Revisar reglas y mappers ant
 | `pedidos/{id}/asignaciones_lotes/{id}` | Distribución de cantidades entre lotes del contrato múltiple |
 | `pedidos/{id}/movimientos_inventario/{id}` | Movimientos vinculados al pedido; no confundir con auditoría administrativa raíz |
 | `usuarios/{uid}/operaciones_pedido/{id}` | Resultado/clave de idempotencia de operaciones |
+| `farmacia_cliente/{id}/historial_comercial/{evento}` | Bloque 2: auditoría administrativa inmutable con motivo, `fecha` del servidor, `administrador_uid`, usuario, flags anteriores de ambos documentos y flags nuevos |
 | `entregas/{id}`, `entregas/{id}/detalle_entrega/{id}` | Asignación y estado logístico, líneas de entrega según esquema |
 | `configuracion/contadores_*` | Contadores de farmacia, empleados, productos, categorías, lotes, pedidos y direcciones |
 
@@ -29,6 +30,8 @@ Resumen de rutas existentes, no esquema exhaustivo. Revisar reglas y mappers ant
 Los contadores no tienen todos el mismo esquema: inventario usa `ultimo_numero`/`ultimo_id`; pedidos/direcciones incluyen `ultimo_documento_id`; categorías también usan revisión. Conservar validación estricta e incremento atómico, no convertir cadenas/doubles silenciosamente ni reiniciar contadores.
 
 ## Campos heredados
+
+Bloque 2: `estado` y `tiene_deuda_vencida` conservan sus nombres en usuario/farmacia. Ante documentos antiguos incoherentes, la lectura administrativa combina actividad con AND y deuda con OR; el siguiente guardado autorizado sincroniza ambos y registra los dos antecedentes. No hay migración masiva. El usuario incluye únicamente el puntero `ultimo_cambio_comercial: {farmacia_id, evento_id}` para que las reglas puedan comprobar la escritura pareada y la auditoría sin buscar una farmacia por consulta. NIT y vínculo permanecen inmutables desde este formulario. Estas reglas nuevas aún no fueron publicadas en este bloque.
 
 - Producto: `unidad_medida` es oficial; `unidadMedida` solo fallback de lectura. Si ambas contienen texto, prima la oficial. `FirestoreProductFields` centraliza lectura/limpieza al editar.
 - Pedido: conviven `linea` y `lineas`, esquemas `spark_single_v2`, `transactional_multi_v1` y antecedentes. No migrar ni normalizar datos reales desde tareas de desarrollo.

@@ -83,7 +83,7 @@ class AppUser {
   /// Dirección de entrega editable por el cliente y el repartidor (RF-01).
   final String address;
 
-  /// Estado de cuenta simulado: Firestore aún no registra facturación real.
+  /// Bandera comercial administrada; la simulación permanece en modo demo.
   /// Cuando es `true`, el checkout bloquea la confirmación (RF-07).
   final bool tieneDeudaVencida;
 

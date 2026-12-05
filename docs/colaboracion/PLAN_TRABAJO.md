@@ -40,6 +40,14 @@ Formato de propuesta: tarea, autor, archivos compartidos, entradas/salidas, erro
 
 ## Secuencia
 
+### Contrato del Bloque 2 de estabilidad (04/12/2026)
+
+Responsable: integrante 1, `feature/estabilidad`, autorizado por el usuario para completar administración de farmacias. Reutilizar `AdminUserFormScreen` y gestión de usuarios; cambios de presentación limitados a los campos comerciales y consulta de pedidos de este bloque. Sin cambios de tema, navegación global, offline, FCM, CSV/PDF o dependencias de compañeros.
+
+El guardado administrativo actualiza en una transacción `usuarios` y `farmacia_cliente`, conservando `estado` y `tiene_deuda_vencida` coherentes, NIT y vínculo inmutables. Registrar un evento inmutable en `farmacia_cliente/{id}/historial_comercial/{evento}`; `usuarios.ultimo_cambio_comercial` contiene solo la referencia lógica `{farmacia_id, evento_id}` necesaria para que las reglas validen el par sin consultar colecciones. No agregar una segunda fuente de estado de cuenta. El motivo es obligatorio para guardar cambios administrativos. El cliente no puede escribir esos campos ni eventos. `setDebtStatus` sigue siendo demo. Conservar `orders.js` y comprobar rechazo por cualquiera de las dos banderas existentes. Publicación de reglas y prueba física quedan pendientes de autorización; ningún despliegue forma parte del bloque.
+
+Excepción de interfaz justificada dentro del mismo bloque: el perfil cliente real presenta estado comercial de solo lectura; el interruptor de simulación queda solo en demo. La sesión observa exclusivamente el estado comercial auditado del usuario para reflejar regularizaciones sin tocar la persistencia de sesión, carrito u offline asignada al integrante 2.
+
 1. Revisar diferencias locales y fijar base común con correcciones ya verificadas + esta documentación; conservar índice local.
 2. Crear ramas desde ese SHA y registrar responsables; iniciar contratos transversales.
 3. PR pequeños con pruebas por alcance; integrar uno por vez, actualizar las otras ramas y verificar regresiones.

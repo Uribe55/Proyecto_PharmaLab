@@ -34,12 +34,17 @@ mixin _PharmaUsers on _PharmaServiceState {
   /// `estado`. Se aceptan alias para tolerar datos ya cargados a mano.
   Future<void> refreshUsers() async {
     if (!usesFirebase) return;
+    final requester = _uid;
     loadingUsers = true;
     usersError = null;
     try {
       final snapshot = await _db
           .collection('usuarios')
           .get(const GetOptions(source: Source.server));
+      final farms = await _db
+          .collection('farmacia_cliente')
+          .get(const GetOptions(source: Source.server));
+      if (_uid != requester || !_canManagePharmacies) return;
       _accounts.removeWhere((_, account) => account.remote);
       for (final doc in snapshot.docs) {
         final data = doc.data();
@@ -51,16 +56,38 @@ mixin _PharmaUsers on _PharmaServiceState {
           'correo_electronico',
         ]);
         if (email.isEmpty) continue;
-        final user = _appUserFrom(
+        var user = _appUserFrom(
           doc.id,
           data,
           fallbackEmail: email,
           role: userRole,
         );
+        final linked = farms.docs
+            .where((farm) => farm.data()['usuario_id'] == doc.id)
+            .toList();
+        PharmacyProfile? pharmacy;
+        if (userRole == UserRole.cliente && linked.length == 1) {
+          final record = AdminPharmacy.fromMaps(
+            linked.single.id,
+            doc.id,
+            data,
+            linked.single.data(),
+          );
+          pharmacy = record.profile;
+          user = user.copyWith(
+            name: pharmacy.responsible,
+            phone: pharmacy.phone,
+            address: pharmacy.address,
+            active: record.active,
+            tieneDeudaVencida: record.hasDebt,
+          );
+        }
         _accounts[email.toLowerCase()] = _Account(
           user: user,
           remote: true,
-          pharmacy: _currentUser?.id == user.id ? _currentPharmacy : null,
+          pharmacy:
+              pharmacy ??
+              (_currentUser?.id == user.id ? _currentPharmacy : null),
         );
       }
     } on FirebaseException catch (e) {
@@ -139,6 +166,9 @@ mixin _PharmaUsers on _PharmaServiceState {
     required String phone,
     required UserRole role,
   }) async {
+    if (usesFirebase && user.role == UserRole.cliente) {
+      return 'Edita los datos y el estado comercial desde el formulario de la farmacia.';
+    }
     if (usesFirebase &&
         user.role != UserRole.cliente &&
         user.role != UserRole.administrador) {
@@ -293,13 +323,103 @@ mixin _PharmaUsers on _PharmaServiceState {
     final account = _accounts[user.email.toLowerCase()];
     if (account != null) account.user = updated;
 
-    if (usesFirebase) {
-      debugPrint(
-        'tiene_deuda_vencida es administrado por el servidor; no se escribe '
-        'desde la sesión del cliente.',
+    notifyListeners();
+  }
+
+  PharmacyProfile? pharmacyForUser(AppUser user) =>
+      _accounts[user.email.toLowerCase()]?.pharmacy;
+
+  bool get _canManagePharmacies =>
+      _currentUser?.role == UserRole.administrador &&
+      _currentUser?.active == true;
+
+  Future<AdminPharmacy> loadAdminPharmacy(AppUser user) async {
+    if (!_canManagePharmacies || user.role != UserRole.cliente) {
+      throw StateError(
+        'Se requiere administrador activo y una cuenta cliente.',
       );
     }
-    notifyListeners();
+    if (usesFirebase) {
+      final requester = _auth.currentUser!.uid;
+      final record = await AdminPharmacyRepository(
+        _db,
+        adminUid: requester,
+      ).load(user.id);
+      if (!_canManagePharmacies || _auth.currentUser?.uid != requester) {
+        throw StateError('La sesión administrativa cambió.');
+      }
+      return record;
+    }
+    final account = _accounts[user.email.toLowerCase()];
+    if (account?.pharmacy == null) {
+      throw StateError('No encontramos la farmacia.');
+    }
+    return AdminPharmacy(
+      id: user.id,
+      userId: user.id,
+      profile: account!.pharmacy!,
+      active: account.user.active,
+      hasDebt: account.user.tieneDeudaVencida,
+    );
+  }
+
+  Future<String?> saveAdminPharmacy({
+    required AdminPharmacy original,
+    required PharmacyProfile profile,
+    required bool active,
+    required bool hasDebt,
+    required String reason,
+  }) async {
+    if (!_canManagePharmacies) return 'Se requiere administrador activo.';
+    if (profile.nit != original.profile.nit ||
+        profile.email != original.profile.email) {
+      return 'El NIT y el correo de acceso se conservan desde su registro.';
+    }
+    if ([
+          profile.commercialName,
+          profile.responsible,
+          profile.phone,
+          profile.address,
+          reason,
+        ].any((text) => text.trim().isEmpty) ||
+        reason.trim().length > 500) {
+      return 'Completa los datos comerciales y el motivo (máximo 500 caracteres).';
+    }
+    try {
+      if (usesFirebase) {
+        await AdminPharmacyRepository(
+          _db,
+          adminUid: _auth.currentUser!.uid,
+        ).save(
+          original: original,
+          profile: profile,
+          active: active,
+          hasDebt: hasDebt,
+          reason: reason,
+        );
+        await refreshUsers();
+      } else {
+        final account = _accounts.values.singleWhere(
+          (a) => a.user.id == original.userId,
+        );
+        account.pharmacy = profile;
+        account.user = account.user.copyWith(
+          name: profile.responsible,
+          phone: profile.phone,
+          address: profile.address,
+          active: active,
+          tieneDeudaVencida: hasDebt,
+        );
+        notifyListeners();
+      }
+      return null;
+    } on StateError catch (error) {
+      return error.message;
+    } on FirebaseException catch (error) {
+      return 'No se guardó la farmacia en Firestore (${error.code}).';
+    } catch (_) {
+      return 'No se pudo guardar la farmacia.';
+    }
   }
 
   /// Activa o desactiva una cuenta (RF-19).
@@ -307,6 +427,9 @@ mixin _PharmaUsers on _PharmaServiceState {
   /// Devuelve `null` solo cuando Firestore confirmó la escritura. En Firebase
   /// el estado local no se modifica si la operación falla.
   Future<String?> setUserActive(AppUser user, bool active) async {
+    if (usesFirebase && user.role == UserRole.cliente) {
+      return 'Cambia el estado de la farmacia con un motivo desde su formulario.';
+    }
     if (usesFirebase &&
         (user.role == UserRole.vendedor || user.role == UserRole.repartidor)) {
       return 'Cambia el estado desde Gestionar empleados EMP###.';

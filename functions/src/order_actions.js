@@ -1,13 +1,15 @@
 "use strict";
+const {credentialsAllowed} = require("./employee_credentials");
 const {Timestamp} = require("firebase-admin/firestore");
 const {fail, LIMITS} = require("./inventory");
 const {SCHEMA} = require("./orders");
 const validId = (v) => typeof v === "string" && /^[\w-]{1,128}$/.test(v);
 const staff = (u) => ["vendedor", "administrador"].includes(u.rol);
-async function actor(tx, db, uid) {
+async function actor(tx, db, uid, token = {}) {
   if (!validId(uid)) fail("unauthenticated", "Inicia sesión.");
   const doc = await tx.get(db.doc(`usuarios/${uid}`));
   if (!doc.exists || doc.get("estado") !== true) fail("permission-denied", "Cuenta inactiva.");
+  if (!credentialsAllowed(doc.data(), token)) fail("permission-denied", "Debes actualizar tu contraseña e iniciar sesión nuevamente.");
   let employeeId;
   if (["vendedor", "repartidor"].includes(doc.get("rol"))) {
     const employees = await tx.get(db.collection("empleado").where("usuario_id", "==", uid).limit(2));
@@ -25,12 +27,12 @@ function event(tx, ref, name, before, after, uid, stamp, note = "") {
   });
 }
 
-async function cancelOrder(db, uid, input, {now = () => new Date(), beforeCommit} = {}) {
+async function cancelOrder(db, uid, input, {now = () => new Date(), beforeCommit, token} = {}) {
   const {orderId, action, reason = ""} = input || {};
   if (!validId(orderId) || !["cancel", "requestCancellation", "acceptCancellation", "rejectCancellation"].includes(action) ||
       typeof reason !== "string" || !reason.trim() || reason.length > 500) fail("invalid-argument", "Indica pedido, acción y motivo (hasta 500 caracteres).");
   return db.runTransaction(async (tx) => {
-    const user = await actor(tx, db, uid), ref = db.doc(`pedidos/${orderId}`), snap = await tx.get(ref), o = snap.data();
+    const user = await actor(tx, db, uid, token), ref = db.doc(`pedidos/${orderId}`), snap = await tx.get(ref), o = snap.data();
     if (!o || o.schema_version !== SCHEMA) fail("failed-precondition", "Cancelación disponible solo para el contrato múltiple.");
     const own = user.rol === "cliente" && o.usuario_id === uid;
     if (own) {
@@ -95,10 +97,10 @@ async function cancelOrder(db, uid, input, {now = () => new Date(), beforeCommit
   });
 }
 
-async function assignOrder(db, uid, input) {
+async function assignOrder(db, uid, input, {token} = {}) {
   if (!validId(input?.orderId) || !validId(input?.employeeId)) fail("invalid-argument", "Pedido o empleado inválido.");
   return db.runTransaction(async (tx) => {
-    const user = await actor(tx, db, uid);
+    const user = await actor(tx, db, uid, token);
     if (!staff(user)) fail("permission-denied", "Se requiere personal autorizado.");
     const ref = db.doc(`pedidos/${input.orderId}`), snap = await tx.get(ref), o = snap.data();
     if (!o || o.schema_version !== SCHEMA || o.estado !== "aprobado" || o.solicitud_cancelacion?.estado === "pendiente") fail("failed-precondition", "Pedido no disponible para asignación.");
@@ -125,12 +127,12 @@ async function assignOrder(db, uid, input) {
   });
 }
 
-async function transitionDelivery(db, uid, input) {
+async function transitionDelivery(db, uid, input, {token} = {}) {
   const {deliveryId, state, reason = "", note = ""} = input || {};
   if (!validId(deliveryId) || !["en_ruta", "entregado", "fallida"].includes(state) || typeof reason !== "string" || typeof note !== "string" ||
       reason.length > 100 || note.length > 180 || (state === "fallida" && !reason.trim())) fail("invalid-argument", "Transición o motivo inválido.");
   return db.runTransaction(async (tx) => {
-    const user = await actor(tx, db, uid), ref = db.doc(`entregas/${deliveryId}`), snap = await tx.get(ref), d = snap.data();
+    const user = await actor(tx, db, uid, token), ref = db.doc(`entregas/${deliveryId}`), snap = await tx.get(ref), d = snap.data();
     if (!d || d.schema_version !== "transactional_logistics_v1" || user.rol !== "repartidor" || d.repartidor_uid !== uid || d.id_repartidor !== user._employeeId) fail("permission-denied", "Entrega no autorizada.");
     const order = db.doc(`pedidos/${d.id_pedido}`), orderSnap = await tx.get(order), o = orderSnap.data();
     if (!o || o.schema_version !== SCHEMA || o.id_entrega !== deliveryId || o.stock_restituido === true) fail("failed-precondition", "Pedido incompatible.");
@@ -146,10 +148,10 @@ async function transitionDelivery(db, uid, input) {
     return {deliveryId, state};
   });
 }
-async function approveOrder(db, uid, input) {
+async function approveOrder(db, uid, input, {token} = {}) {
   if (!validId(input?.orderId)) fail("invalid-argument", "Pedido inválido.");
   return db.runTransaction(async (tx) => {
-    const user = await actor(tx, db, uid);
+    const user = await actor(tx, db, uid, token);
     if (!staff(user)) fail("permission-denied", "Se requiere personal autorizado.");
     const ref = db.doc(`pedidos/${input.orderId}`), snap = await tx.get(ref), order = snap.data();
     if (!order || order.schema_version !== SCHEMA) fail("failed-precondition", "Contrato de pedido incompatible.");
