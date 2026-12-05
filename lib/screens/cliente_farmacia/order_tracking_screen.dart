@@ -7,6 +7,7 @@ import '../../models/order.dart';
 import '../../data/datasources/firestore_order_data_source.dart';
 import '../../data/repositories/remote_order_repository.dart';
 import '../../services/pharma_service.dart';
+import '../../services/receipt_service.dart';
 import '../../domain/order_policy.dart';
 import '../../widgets/order_lifecycle_panel.dart';
 import '../../theme/app_theme.dart';
@@ -46,6 +47,23 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
       isScrollControlled: true,
       builder: (_) => _SummarySheet(summary: buildOrderSummary(order)),
     );
+  }
+
+  Future<void> _shareReceipt() async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ReceiptService.instance.share(order);
+    } catch (error) {
+      debugPrint('No se pudo generar el comprobante: ${error.runtimeType}');
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text(
+            'No se pudo generar el comprobante PDF. Revisa el almacenamiento '
+            'del dispositivo e inténtalo de nuevo.',
+          ),
+        ),
+      );
+    }
   }
 
   @override
@@ -144,9 +162,18 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
             ),
           ),
           const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: _shareReceipt,
+              icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
+              label: const Text('Compartir comprobante PDF'),
+            ),
+          ),
+          const SizedBox(height: 8),
           const Text(
-            'Genera un resumen con productos, cantidades y total para '
-            'enviarlo por WhatsApp o correo.',
+            'El resumen y el comprobante usan los datos históricos de este '
+            'pedido: productos, cantidades y total registrados.',
             textAlign: TextAlign.center,
             style: AppText.meta,
           ),

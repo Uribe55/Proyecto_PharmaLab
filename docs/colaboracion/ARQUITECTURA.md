@@ -27,9 +27,18 @@ Reglas: `firestore.rules` y variante `firestore.render.rules`; configuraciones `
 
 ## Persistencia: límites presentes
 
-- `CartService`: lista en memoria ligada al propietario; no prueba persistencia entre reinicios.
-- `SyncService`: cola de demostración en memoria; rechaza operaciones remotas no habilitadas. No es una cola offline durable.
-- `SqlitePendingCheckoutStore`: intento de checkout persistido por UID; no sustituye carrito ni sincronización general.
-- `NotificationService`: avisos locales simulados mientras la aplicación funciona; no acredita FCM ni recepción con app cerrada.
+- `CartService`: estado en memoria con persistencia SQLite por UID en
+  `pharmalab_cart.db`; los puntos de entrada reales adjuntan el almacén. Las
+  pruebas de widgets que no lo adjuntan siguen trabajando solo en memoria.
+- `SyncService`: cola durable en `pharmalab_offline.db` para transiciones de
+  entrega. Reconoce conflictos, reintenta y se aísla por UID; en modo local de
+  demostración conserva su cola en memoria.
+- `SqlitePendingCheckoutStore`: intento de checkout persistido por UID; no
+  sustituye carrito ni sincronización general.
+- `NotificationService`: historial persistente por UID en SQLite.
+  `PushService` registra el FID y muestra avisos; el emisor backend vive en
+  `functions/src/notifications.js` y usa un outbox con reintentos.
+- `ReceiptService`: genera un PDF con logo y Noto Sans usando los datos
+  históricos del pedido propio; no consulta el catálogo actual.
 
 Pruebas en `test/` y `functions/test/`; documentos de etapas en `docs/`. [Contratos de integración](PLAN_TRABAJO.md) para cualquier cambio transversal.

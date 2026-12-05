@@ -9,6 +9,7 @@ import '../data/repositories/remote_order_repository.dart';
 import '../domain/spark_checkout.dart';
 import '../models/delivery_address.dart';
 import '../models/order.dart';
+import '../services/firebase_environment.dart';
 import '../services/pharma_service.dart';
 import 'cart_view_model.dart';
 
@@ -59,18 +60,25 @@ class CheckoutViewModel extends ChangeNotifier {
   String get scopeMessage => supportsMultipleProducts
       ? 'Un pedido admite hasta 20 líneas, 10.000 unidades comerciales por línea y 100 lotes utilizados. Si se excede un límite, no se confirma ni divide el carrito.'
       : SparkCheckout.limitMessage;
-  String? get scopeError => supportsMultipleProducts
-      ? cart.items.length > 20 ||
-                cart.items.any((item) => item.quantity > 10000)
-            ? scopeMessage
-            : null
-      : cart.items.any((item) => item.product.presentationId != null)
-      ? 'Las presentaciones con inventario base requieren el backend transaccional, disponible por ahora en emuladores.'
-      : cart.items.length != 1
-      ? SparkCheckout.limitMessage
-      : cart.items.single.quantity > 1000
-      ? 'El máximo es 1000 cajas por pedido.'
-      : null;
+  String? get scopeError {
+    if (FirebaseEnvironment.sparkDirectBlocked) {
+      return 'El despliegue está configurado para Render, pero falta '
+          'PHARMALAB_API_URL. Configura la URL del backend o autoriza Spark '
+          'explícitamente con PHARMALAB_ALLOW_SPARK=true.';
+    }
+    return supportsMultipleProducts
+        ? cart.items.length > 20 ||
+                  cart.items.any((item) => item.quantity > 10000)
+              ? scopeMessage
+              : null
+        : cart.items.any((item) => item.product.presentationId != null)
+        ? 'Las presentaciones con inventario base requieren el backend transaccional, disponible por ahora en emuladores.'
+        : cart.items.length != 1
+        ? SparkCheckout.limitMessage
+        : cart.items.single.quantity > 1000
+        ? 'El máximo es 1000 cajas por pedido.'
+        : null;
+  }
   DeliveryAddress? get selectedAddress {
     for (final address in addresses) {
       if (address.id == addressId) return address;

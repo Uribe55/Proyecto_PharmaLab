@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../viewmodels/cart_view_model.dart';
 import '../../services/pharma_service.dart';
+import '../../services/sync_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/contact_edit_dialog.dart';
 import '../../widgets/client_header.dart';
@@ -53,12 +54,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _confirmLogout() async {
+    final pending = SyncService.instance.pendingCount;
     final shouldLogout = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Cerrar sesión'),
-        content: const Text(
-          '¿Deseas salir de tu cuenta? Tu carrito se vaciará.',
+        content: Text(
+          pending > 0
+              ? 'Tienes $pending ${pending == 1 ? 'entrega' : 'entregas'} sin '
+                    'sincronizar. Se conservarán en este teléfono y se '
+                    'enviarán cuando vuelvas a entrar con esta cuenta.\n\n'
+                    '¿Deseas salir de tu cuenta? Tu carrito se vaciará.'
+              : '¿Deseas salir de tu cuenta? Tu carrito se vaciará.',
           style: AppText.muted,
         ),
         actions: [

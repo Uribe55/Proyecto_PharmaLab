@@ -10,6 +10,7 @@ const {initializeTestEnvironment, assertFails, assertSucceeds} = require("@fireb
 const {doc, getDoc, getDocs, collection, setDoc, updateDoc, query, where, runTransaction, serverTimestamp} = require("firebase/firestore");
 const {confirmOrder, operationResult} = require("../src/orders");
 const {cancelOrder, assignOrder, transitionDelivery} = require("../src/order_actions");
+const notifications = require("../src/notifications");
 
 // No fallback a credenciales/base real. Todos los borrados de este test son del emulador demo.
 assert.match(process.env.FIRESTORE_EMULATOR_HOST || "", /^(127\.0\.0\.1|localhost):(8080|8085)$/);
@@ -368,6 +369,44 @@ test("contador no se crea automáticamente, FARM y PED001 se conservan", async (
   await assert.rejects(confirm(), {code: "failed-precondition"});
   assert.equal((await db.doc("configuracion/contadores_farmacia").get()).get("ultimo_numero"), 2);
   assert.equal((await db.doc("pedidos/PED001").get()).get("total"), 150);
+});
+
+test("el aviso FCM se escribe en la misma transacción del pedido", async () => {
+  const result = await confirm(request("notif-atomic"), "client-a", {
+    beforeCommit: (tx, change) => {
+      notifications.enqueueInTransaction(tx, db, notifications.buildEvent({
+        orderId: change.orderId,
+        state: change.state,
+        recipientUid: change.recipientUid,
+        orderNumber: change.orderNumber,
+        now: change.occurredAtMs,
+        eventKey: String(change.occurredAtMs),
+      }));
+    },
+  });
+  const events = await db.collection("notificaciones_outbox").get();
+  assert.equal(events.size, 1);
+  assert.equal(events.docs[0].get("pedido_id"), result.orderId);
+  assert.equal(events.docs[0].get("estado_pedido"), "pendiente");
+  assert.equal(events.docs[0].get("uid"), "client-a");
+  assert.equal(events.docs[0].get("estado_envio"), "pendiente");
+});
+
+test("un fallo de transacción no deja aviso huérfano en el outbox", async () => {
+  await assert.rejects(confirm(request("notif-fail"), "client-a", {
+    beforeCommit: (tx, change) => {
+      notifications.enqueueInTransaction(tx, db, notifications.buildEvent({
+        orderId: change.orderId,
+        state: change.state,
+        recipientUid: change.recipientUid,
+        orderNumber: change.orderNumber,
+        now: change.occurredAtMs,
+        eventKey: String(change.occurredAtMs),
+      }));
+      throw new Error("fallo inyectado");
+    },
+  }));
+  assert.equal((await db.collection("notificaciones_outbox").get()).size, 0);
 });
 
 test("bloqueo del callable fuera de emuladores aunque el usuario esté autenticado", () => {

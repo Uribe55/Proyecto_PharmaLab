@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/repositories/logistics_repository.dart';
 import '../models/order.dart';
+import '../services/sync_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
 
@@ -15,6 +16,7 @@ class DeliveryCard extends StatelessWidget {
     this.showDriver = false,
     this.amount,
     this.caption,
+    this.pending,
   });
   final DeliveryRecord delivery;
   final List<Widget> actions;
@@ -22,6 +24,9 @@ class DeliveryCard extends StatelessWidget {
   final bool showDriver;
   final double? amount;
   final String? caption;
+
+  /// Evento guardado sin conexión o conflicto de sincronización del pedido.
+  final PendingDelivery? pending;
   @override
   Widget build(BuildContext context) {
     final d = delivery.data;
@@ -166,6 +171,10 @@ class DeliveryCard extends StatelessWidget {
                   'Información guardada · acciones pendientes de conexión',
                   style: AppText.meta,
                 ),
+              if (pending != null) ...[
+                const SizedBox(height: 8),
+                _PendingStatus(pending: pending!),
+              ],
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
@@ -232,6 +241,74 @@ class DeliveryCard extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _PendingStatus extends StatelessWidget {
+  const _PendingStatus({required this.pending});
+  final PendingDelivery pending;
+
+  @override
+  Widget build(BuildContext context) {
+    final conflict = pending.conflict;
+    final error = pending.lastError;
+    final failed = conflict != null;
+    final color = failed ? AppColors.danger : AppColors.pendingText;
+    final background = failed
+        ? AppColors.dangerBackground
+        : AppColors.pendingBackground;
+    final title = failed
+        ? 'Conflicto de sincronización'
+        : error != null
+        ? 'Reintento pendiente'
+        : 'Pendiente de sincronizar';
+    final detail = failed
+        ? conflict
+        : error ??
+              'Guardada en el teléfono. Se enviará al recuperar la conexión.';
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            failed ? Icons.error_outline : Icons.schedule_send_outlined,
+            size: 17,
+            color: color,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: color,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  detail,
+                  style: TextStyle(fontSize: 10.5, height: 1.35, color: color),
+                ),
+                if (pending.attempts > 0)
+                  Text(
+                    'Intentos: ${pending.attempts}',
+                    style: TextStyle(fontSize: 10, color: color),
+                  ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

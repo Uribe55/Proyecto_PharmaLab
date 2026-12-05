@@ -2,7 +2,9 @@
 const {initializeApp, applicationDefault} = require("firebase-admin/app");
 const {getFirestore} = require("firebase-admin/firestore");
 const {getAuth} = require("firebase-admin/auth");
+const {getMessaging} = require("firebase-admin/messaging");
 const {createServer} = require("./http_app");
+const {startDispatcher} = require("./notifications");
 
 function configuration(env) {
   const mode = env.PHARMALAB_ENV;
@@ -34,7 +36,11 @@ function start(env = process.env) {
     }
   }
   const app = initializeApp({projectId: config.projectId, ...(config.production ? {credential: applicationDefault()} : {})});
-  const server = createServer({...config, db: getFirestore(app), auth: getAuth(app)});
+  const db = getFirestore(app);
+  const messaging = getMessaging(app);
+  const server = createServer({...config, db, auth: getAuth(app), messaging});
+  const dispatcher = startDispatcher({db, messaging});
+  server.on("close", () => dispatcher && clearInterval(dispatcher));
   server.listen(config.port, "0.0.0.0", () => console.log(JSON.stringify({event: "server_started", port: config.port, mode: env.PHARMALAB_ENV, node: process.version})));
   if (smoke) server.once("listening", async () => {
     try {

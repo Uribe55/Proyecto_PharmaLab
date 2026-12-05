@@ -1,21 +1,72 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
+import '../data/datasources/cart_store.dart';
 import '../models/cart_item.dart';
 import '../models/product.dart';
 
 /// Carrito de pedido compartido por las pantallas del cliente.
+///
+/// El estado vive en memoria para que la UI siga siendo síncrona. Cuando la
+/// aplicación adjunta un [CartStore] (arranque real), cada cambio se persiste
+/// por UID y se restaura al volver a iniciar sesión con esa misma cuenta.
 class CartService extends ChangeNotifier {
-  CartService._();
+  CartService._({this._store});
+
+  /// Constructor para pruebas con un almacén en memoria.
+  @visibleForTesting
+  CartService.forTesting({CartStore? store}) : this._(store: store);
 
   static final CartService instance = CartService._();
 
+  CartStore? _store;
   final List<CartItem> _items = [];
   String? _ownerId;
+  int _generation = 0;
+  Future<void> _writeChain = Future<void>.value();
 
-  void bindSession(String? ownerId) {
+  /// Adjunta el almacén local. Se llama desde los puntos de entrada reales,
+  /// nunca desde pruebas que no quieren tocar disco.
+  void attachStore(CartStore store) {
+    _store = store;
+    final owner = _ownerId;
+    if (owner != null) unawaited(_restore(owner, _generation));
+  }
+
+  /// Espera a que terminen las escrituras pendientes (útil en pruebas).
+  Future<void> flush() => _writeChain;
+
+  Future<void> bindSession(String? ownerId) async {
     if (_ownerId == ownerId) return;
     _ownerId = ownerId;
-    clear();
+    _generation++;
+    _items.clear();
+    notifyListeners();
+    if (ownerId != null) await _restore(ownerId, _generation);
+  }
+
+  Future<void> _restore(String uid, int generation) async {
+    final store = _store;
+    if (store == null) return;
+    try {
+      final rows = await store.read(uid);
+      if (_ownerId != uid || _generation != generation || _items.isNotEmpty) {
+        return;
+      }
+      final restored = <CartItem>[];
+      for (final row in rows) {
+        final item = _itemFromJson(row);
+        if (item != null) restored.add(item);
+      }
+      if (restored.isEmpty) return;
+      _items
+        ..clear()
+        ..addAll(restored);
+      notifyListeners();
+    } catch (error) {
+      debugPrint('No se pudo restaurar el carrito: ${error.runtimeType}');
+    }
   }
 
   /// Actualiza datos sin cambiar silenciosamente las cantidades seleccionadas.
@@ -30,7 +81,10 @@ class CartService extends ChangeNotifier {
         item.product = latest;
       }
     }
-    if (_items.isNotEmpty) notifyListeners();
+    if (_items.isNotEmpty) {
+      _persist();
+      notifyListeners();
+    }
   }
 
   List<CartItem> get items => List.unmodifiable(_items);
@@ -95,6 +149,7 @@ class CartService extends ChangeNotifier {
       _items[index].quantity += quantity;
     }
 
+    _persist();
     notifyListeners();
     return true;
   }
@@ -112,6 +167,7 @@ class CartService extends ChangeNotifier {
     } else {
       _items.removeAt(index);
     }
+    _persist();
     notifyListeners();
   }
 
@@ -124,6 +180,7 @@ class CartService extends ChangeNotifier {
 
     if (quantity <= 0 || product.stock <= 0) {
       _items.removeAt(index);
+      _persist();
       notifyListeners();
       return;
     }
@@ -134,18 +191,103 @@ class CartService extends ChangeNotifier {
     if (_items[index].quantity == capped) return;
 
     _items[index].quantity = capped;
+    _persist();
     notifyListeners();
   }
 
   void remove(Product product) {
     final before = _items.length;
     _items.removeWhere((item) => item.product.cartKey == product.cartKey);
-    if (_items.length != before) notifyListeners();
+    if (_items.length != before) {
+      _persist();
+      notifyListeners();
+    }
   }
 
   void clear() {
     if (_items.isEmpty) return;
     _items.clear();
+    _persist();
     notifyListeners();
+  }
+
+  void _persist() {
+    final store = _store;
+    final uid = _ownerId;
+    if (store == null || uid == null) return;
+    final payload = [
+      for (final item in _items)
+        {'quantity': item.quantity, 'product': _productToJson(item.product)},
+    ];
+    _writeChain = _writeChain.then((_) async {
+      try {
+        await store.write(uid, payload);
+      } catch (error) {
+        debugPrint('No se pudo guardar el carrito: ${error.runtimeType}');
+      }
+    });
+  }
+
+  static Map<String, dynamic> _productToJson(Product product) => {
+    'id': product.id,
+    'name': product.name,
+    'brand': product.brand,
+    'presentation': product.presentation,
+    'category': product.category.name,
+    'price': product.price,
+    'stock': product.stock,
+    'description': product.description,
+    'isFeatured': product.isFeatured,
+    'categoryId': product.categoryId,
+    'categoryName': product.categoryName,
+    'code': product.code,
+    'concentration': product.concentration,
+    'material': product.material,
+    'size': product.size,
+    'requiresExpiry': product.requiresExpiry,
+    'unitOfMeasure': product.unitOfMeasure,
+    'unitsPerPackage': product.unitsPerPackage,
+    'presentationId': product.presentationId,
+    'inventoryFactor': product.inventoryFactor,
+    'inventoryStock': product.inventoryStock,
+  };
+
+  static CartItem? _itemFromJson(Map<String, dynamic> row) {
+    final rawProduct = row['product'];
+    final quantity = row['quantity'];
+    if (rawProduct is! Map || quantity is! num) return null;
+    final data = Map<String, dynamic>.from(rawProduct);
+    final id = data['id'];
+    final name = data['name'];
+    if (id is! String || name is! String) return null;
+    final categoryName = data['category'];
+    final category = ProductCategory.values.firstWhere(
+      (value) => value.name == categoryName,
+      orElse: () => ProductCategory.insumosClinicos,
+    );
+    final product = Product(
+      id: id,
+      name: name,
+      brand: data['brand'] as String? ?? '',
+      presentation: data['presentation'] as String? ?? '',
+      category: category,
+      price: (data['price'] as num?)?.toDouble() ?? 0,
+      stock: (data['stock'] as num?)?.toInt() ?? 0,
+      description: data['description'] as String? ?? '',
+      isFeatured: data['isFeatured'] as bool? ?? false,
+      categoryId: data['categoryId'] as String? ?? '',
+      categoryName: data['categoryName'] as String? ?? '',
+      code: data['code'] as String? ?? '',
+      concentration: data['concentration'] as String? ?? '',
+      material: data['material'] as String? ?? '',
+      size: data['size'] as String? ?? '',
+      requiresExpiry: data['requiresExpiry'] as bool? ?? false,
+      unitOfMeasure: data['unitOfMeasure'] as String? ?? '',
+      unitsPerPackage: (data['unitsPerPackage'] as num?)?.toInt() ?? 0,
+      presentationId: data['presentationId'] as String?,
+      inventoryFactor: (data['inventoryFactor'] as num?)?.toInt() ?? 1,
+      inventoryStock: (data['inventoryStock'] as num?)?.toInt(),
+    );
+    return CartItem(product: product, quantity: quantity.toInt());
   }
 }

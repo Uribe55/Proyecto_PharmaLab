@@ -14,7 +14,19 @@ abstract class _PharmaServiceState extends ChangeNotifier {
   PharmacyProfile? _currentPharmacy;
   String? _uid;
   String? _pharmacyId;
+  String? _employeeId;
   Future<void>? _pendingLogout;
+  SessionProfileStore? _profileStore;
+  bool _offlineSession = false;
+  bool _sessionVerified = false;
+
+  /// Perfil local mínimo para reabrir el módulo del repartidor sin red.
+  ///
+  /// Solo se adjunta en los puntos de entrada reales; las pruebas de widgets
+  /// sin Firebase no tocan SQLite.
+  void attachProfileStore(SessionProfileStore store) {
+    _profileStore = store;
+  }
 
   // ---------------------------------------------------------------- Sesión
 
@@ -40,6 +52,18 @@ abstract class _PharmaServiceState extends ChangeNotifier {
   String? get uid => _uid;
 
   String? get pharmacyId => _pharmacyId;
+
+  /// Empleado activo asociado al UID, cuando corresponde.
+  String? get employeeId => _employeeId;
+
+  /// `true` cuando la sesión se abrió con el perfil local por falta de red.
+  bool get isOfflineSession => _offlineSession;
+
+  /// `true` cuando la última validación contra el servidor fue exitosa.
+  bool get sessionVerified => _sessionVerified;
+
+  /// La sincronización y las escrituras remotas deben esperar revalidación.
+  bool get needsRevalidation => _offlineSession || !_sessionVerified;
 
   /// `true` cuando la app se inicializó con Firebase y puede autenticar y
   /// consultar Firestore. Las pruebas de widgets trabajan en modo local.
@@ -68,6 +92,9 @@ abstract class _PharmaServiceState extends ChangeNotifier {
     _currentPharmacy = null;
     _uid = null;
     _pharmacyId = null;
+    _employeeId = null;
+    _offlineSession = false;
+    _sessionVerified = false;
   }
 
   AppUser _appUserFrom(

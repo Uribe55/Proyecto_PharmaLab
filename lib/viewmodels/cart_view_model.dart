@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../models/cart_item.dart';
@@ -50,7 +52,7 @@ class CartViewModel extends ChangeNotifier {
   }
 
   void _sessionChanged() {
-    _service.bindSession(_session.currentUser?.id);
+    unawaited(_service.bindSession(_session.currentUser?.id));
     notifyListeners();
   }
 

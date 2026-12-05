@@ -90,12 +90,13 @@ async function cancelOrder(db, uid, input, {now = () => new Date(), beforeCommit
       motivo_cancelacion: reason.trim(), ...(action === "acceptCancellation" ? {solicitud_cancelacion: {...o.solicitud_cancelacion, estado: "aceptada", resuelto_por: uid, fecha_resolucion: stamp}} : {})});
     if (delivery?.exists) tx.update(delivery.ref, {estado: "cancelada", fecha_estado: stamp});
     event(tx, ref, "CANCELACION", o.estado, "cancelado", uid, stamp, reason.trim());
-    if (beforeCommit) await beforeCommit();
+    if (beforeCommit) await beforeCommit(tx, {orderId, state: "cancelado",
+      recipientUid: o.usuario_id, orderNumber: o.numero_comercial, occurredAtMs: stamp.toMillis()});
     return {orderId, state: "cancelado"};
   });
 }
 
-async function assignOrder(db, uid, input) {
+async function assignOrder(db, uid, input, {beforeCommit} = {}) {
   if (!validId(input?.orderId) || !validId(input?.employeeId)) fail("invalid-argument", "Pedido o empleado inválido.");
   return db.runTransaction(async (tx) => {
     const user = await actor(tx, db, uid);
@@ -121,11 +122,13 @@ async function assignOrder(db, uid, input) {
     for (let i = 0; i < products.length; i++) tx.create(delivery.collection("detalle_entrega").doc(`DENT${String(i + 1).padStart(3, "0")}`), {
       ...products[i], cantidad_programada: products[i].cantidad, cantidad_entregada: 0});
     tx.update(ref, {id_entrega: delivery.id});
+    if (beforeCommit) await beforeCommit(tx, {orderId: input.orderId, state: "asignada",
+      recipientUid: profile.id, orderNumber: o.numero_comercial, occurredAtMs: stamp.toMillis()});
     return {deliveryId: delivery.id};
   });
 }
 
-async function transitionDelivery(db, uid, input) {
+async function transitionDelivery(db, uid, input, {beforeCommit} = {}) {
   const {deliveryId, state, reason = "", note = ""} = input || {};
   if (!validId(deliveryId) || !["en_ruta", "entregado", "fallida"].includes(state) || typeof reason !== "string" || typeof note !== "string" ||
       reason.length > 100 || note.length > 180 || (state === "fallida" && !reason.trim())) fail("invalid-argument", "Transición o motivo inválido.");
@@ -143,10 +146,12 @@ async function transitionDelivery(db, uid, input) {
     tx.update(order, {estado: state, fecha_logistica: stamp, ...(state === "en_ruta" ? {fecha_despacho: stamp} : {})});
     event(tx, order, `LOG_${state}`, o.estado, state, uid, stamp, `${reason.trim()} ${note.trim()}`.trim());
     for (const detail of details?.docs || []) tx.update(detail.ref, {cantidad_entregada: detail.get("cantidad_programada")});
+    if (beforeCommit) await beforeCommit(tx, {orderId: d.id_pedido, state,
+      recipientUid: o.usuario_id, orderNumber: o.numero_comercial || d.pedido_numero, occurredAtMs: stamp.toMillis()});
     return {deliveryId, state};
   });
 }
-async function approveOrder(db, uid, input) {
+async function approveOrder(db, uid, input, {beforeCommit} = {}) {
   if (!validId(input?.orderId)) fail("invalid-argument", "Pedido inválido.");
   return db.runTransaction(async (tx) => {
     const user = await actor(tx, db, uid);
@@ -158,6 +163,8 @@ async function approveOrder(db, uid, input) {
     const stamp = Timestamp.now();
     tx.update(ref, {estado: "aprobado", aprobado_por: uid, fecha_aprobacion: stamp});
     event(tx, ref, "APROBACION", "pendiente", "aprobado", uid, stamp);
+    if (beforeCommit) await beforeCommit(tx, {orderId: ref.id, state: "aprobado",
+      recipientUid: order.usuario_id, orderNumber: order.numero_comercial, occurredAtMs: stamp.toMillis()});
     return {orderId: ref.id, state: "aprobado"};
   });
 }

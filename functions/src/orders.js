@@ -177,7 +177,8 @@ async function confirmOrder(db, uid, input, {now = () => new Date(), beforeCommi
     metrics.values.prepareWritesMs = performance.now() - writesStart;
     preparedAt = performance.now();
     // Fallo de prueba después de preparar TODAS las escrituras: ninguna se aplica parcialmente.
-    if (beforeCommit) await beforeCommit();
+    if (beforeCommit) await beforeCommit(tx, {orderId: orderRef.id, state: "pendiente",
+      recipientUid: uid, orderNumber: number, occurredAtMs: stamp.toMillis()});
     if (includeOrderSnapshot) metrics.orderSnapshot = {...orderData, fecha_pedido: time.toISOString()};
     return result;
   }); } finally {

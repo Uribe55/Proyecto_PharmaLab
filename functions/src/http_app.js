@@ -4,12 +4,13 @@ const http = require("node:http");
 const {Metrics} = require("./performance");
 const {confirmOrder, operationResult} = require("./orders");
 const {cancelOrder, assignOrder, transitionDelivery, approveOrder} = require("./order_actions");
+const notifications = require("./notifications");
 const statuses = {"invalid-argument": 400, unauthenticated: 401, "permission-denied": 403,
   "not-found": 404, "already-exists": 409, "failed-precondition": 412,
   "resource-exhausted": 429, unavailable: 503};
 const problem = (code, message) => Object.assign(new Error(message), {code});
 
-function createServer({db, auth, production = false, origins = [], limit = 60}) {
+function createServer({db, auth, production = false, origins = [], limit = 60, messaging = null}) {
   const buckets = new Map();
   const timer = setInterval(() => {
     for (const [key, value] of buckets) if (Date.now() > value.until) buckets.delete(key);
@@ -68,15 +69,33 @@ function createServer({db, auth, production = false, origins = [], limit = 60}) 
         metrics.values.requestBodyMs = bodyClock.snapshot().totalMs;
       }
       const path = new URL(req.url, "http://localhost").pathname;
+      // El evento de notificación se escribe dentro de la misma transacción
+      // que el cambio comercial. Un fallo de FCM nunca revierte inventario,
+      // pero tampoco se pierde el aviso si Render se reinicia después del
+      // commit. El envío real se dispara en segundo plano.
+      const notify = messaging
+        ? (tx, change) => notifications.enqueueInTransaction(tx, db, notifications.buildEvent({
+            orderId: change.orderId,
+            state: change.state,
+            recipientUid: change.recipientUid,
+            orderNumber: change.orderNumber,
+            now: change.occurredAtMs,
+            eventKey: String(change.occurredAtMs || ""),
+          }))
+        : undefined;
       let route, result;
-      if (req.method === "POST" && path === "/api/orders") result = await confirmOrder(db, token.uid, body, {metrics, includeOrderSnapshot: true});
+      if (req.method === "POST" && path === "/api/orders") result = await confirmOrder(db, token.uid, body, {metrics, includeOrderSnapshot: true, beforeCommit: notify});
       else if (req.method === "GET" && (route = /^\/api\/operations\/([\w-]{1,128})$/.exec(path))) result = await operationResult(db, token.uid, route[1]);
       else if (req.method === "POST" && (route = /^\/api\/orders\/([\w-]{1,128})\/(cancel|assign|approve)$/.exec(path))) {
         const action = {cancel: cancelOrder, assign: assignOrder, approve: approveOrder}[route[2]];
-        result = await action(db, token.uid, {...body, orderId: route[1]});
+        result = await action(db, token.uid, {...body, orderId: route[1]}, {beforeCommit: notify});
       } else if (req.method === "POST" && (route = /^\/api\/deliveries\/([\w-]{1,128})\/transition$/.exec(path))) {
-        result = await transitionDelivery(db, token.uid, {...body, deliveryId: route[1]});
+        result = await transitionDelivery(db, token.uid, {...body, deliveryId: route[1]}, {beforeCommit: notify});
       } else throw problem("not-found", "Ruta no encontrada.");
+      if (req.method === "POST" && messaging) {
+        notifications.dispatchPending(db, messaging)
+          .catch((error) => console.error("notification_dispatch_failed", {code: error?.code || "internal"}));
+      }
       send(200, {data: result, ...(metrics.orderSnapshot ? {order: metrics.orderSnapshot} : {})});
     } catch (error) {
       const status = statuses[error.code] || 500;
