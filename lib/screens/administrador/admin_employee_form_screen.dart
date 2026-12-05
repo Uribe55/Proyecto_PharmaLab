@@ -3,8 +3,6 @@ import 'package:flutter/material.dart';
 import '../../models/employee.dart';
 import '../../models/app_user.dart';
 import '../../services/employee_repository.dart';
-import '../../services/employee_credentials_api.dart';
-import '../../services/firebase_environment.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_header.dart';
 import '../../widgets/app_text_field.dart';
@@ -87,104 +85,6 @@ class _AdminEmployeeFormScreenState extends State<AdminEmployeeFormScreen> {
     cargo: _cargo,
     estado: _estado,
   );
-
-  Future<void> _resetPassword() async {
-    final employee = widget.employee;
-    if (employee == null ||
-        _saving ||
-        !employee.estado ||
-        employee.cargo == EmployeePosition.administrador) {
-      return;
-    }
-    final reason = TextEditingController();
-    final route = DialogRoute<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Restablecer contraseña'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              'Verifica la identidad del empleado. La contraseña anterior dejará de funcionar.',
-            ),
-            TextField(
-              controller: reason,
-              maxLength: 500,
-              decoration: const InputDecoration(
-                labelText: 'Motivo obligatorio',
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (reason.text.trim().isNotEmpty) {
-                Navigator.of(dialogContext).pop(reason.text.trim());
-              }
-            },
-            child: const Text('Restablecer'),
-          ),
-        ],
-      ),
-    );
-    final confirmed = await Navigator.of(
-      context,
-      rootNavigator: true,
-    ).push(route);
-
-    await route.completed;
-    reason.dispose();
-    if (!mounted || confirmed == null) return;
-    setState(() {
-      _saving = true;
-      _error = null;
-    });
-    try {
-      final temporary = await EmployeeCredentialsApi.reset(
-        employee.usuarioId,
-        confirmed,
-      );
-      if (!mounted) return;
-      await showDialog<void>(
-        context: context,
-        barrierDismissible: false,
-        builder: (dialogContext) => AlertDialog(
-          title: const Text('Contraseña temporal'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text(
-                'Entrégala únicamente al empleado por un medio seguro. No se mostrará de nuevo.',
-              ),
-              const SizedBox(height: 12),
-              SelectableText(temporary),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('Cerrar'),
-            ),
-          ],
-        ),
-      );
-    } on StateError catch (error) {
-      if (mounted) setState(() => _error = error.message);
-    } catch (_) {
-      if (mounted) {
-        setState(
-          () => _error = 'No se confirmó el restablecimiento. Revisa el estado antes de reintentar.',
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
-  }
 
   Future<void> _save() async {
     FocusScope.of(context).unfocus();
@@ -412,7 +312,7 @@ class _AdminEmployeeFormScreenState extends State<AdminEmployeeFormScreen> {
             if (!widget.isEditing) ...[
               const SizedBox(height: 14),
               AppTextField(
-                label: 'Contraseña temporal',
+                label: 'Contraseña asignada',
                 hint: 'Mínimo 6 caracteres',
                 controller: _passwordController,
                 obscureText: _obscurePassword,
@@ -440,8 +340,7 @@ class _AdminEmployeeFormScreenState extends State<AdminEmployeeFormScreen> {
               ),
               const SizedBox(height: 4),
               Text(
-                'No se guarda en Firestore. El empleado deberá cambiarla al '
-                'iniciar sesión.',
+                'No se guarda en Firestore. El empleado accederá con esta contraseña.',
                 style: AppText.meta.copyWith(fontSize: 9.5),
               ),
             ],
@@ -496,18 +395,6 @@ class _AdminEmployeeFormScreenState extends State<AdminEmployeeFormScreen> {
                 ),
               ),
             ),
-            if (widget.isEditing &&
-                widget.employee!.estado &&
-                widget.employee!.cargo != EmployeePosition.administrador &&
-                (FirebaseEnvironment.externalOrdersEnabled ||
-                    FirebaseEnvironment.emulatorOrdersEnabled)) ...[
-              const SizedBox(height: 14),
-              OutlinedButton.icon(
-                onPressed: _saving ? null : _resetPassword,
-                icon: const Icon(Icons.key_outlined),
-                label: const Text('Restablecer contraseña'),
-              ),
-            ],
             if (_error != null) ...[
               const SizedBox(height: 18),
               _ErrorBox(message: _error!),

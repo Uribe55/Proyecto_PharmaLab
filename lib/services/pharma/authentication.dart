@@ -296,19 +296,7 @@ mixin _PharmaAuthentication on _PharmaServiceState {
       }
     }
     if (userRole.isEmployee && credentialState != 'normal') {
-      if (credentialState != 'temporal') {
-        return 'La cuenta tiene una operación de credenciales pendiente. Contacta al administrador.';
-      }
-      // Conserva Auth exclusivamente para el endpoint de cambio. No carga
-      // un usuario de aplicación ni abre las pantallas protegidas.
-      _passwordChangeRequired = true;
-      _currentUser = null;
-      _currentPharmacy = null;
-      _uid = null;
-      _sessionVerified = false;
-      await _profileStore?.delete(user.uid);
-      notifyListeners();
-      return null;
+      return 'Cuenta con credencial pendiente o restringida. Contacta al administrador.';
     }
 
     _passwordChangeRequired = false;
@@ -421,7 +409,7 @@ mixin _PharmaAuthentication on _PharmaServiceState {
     }
     final normalized = email.trim().toLowerCase();
     if (RegExp(r'@(ven|rep|admin)\.pharma\.com$').hasMatch(normalized)) {
-      return 'Para recuperar una cuenta de empleado, contacta al administrador de PharmaLab.';
+      return 'La recuperación de contraseñas de empleados no está disponible en esta versión. Contacta al administrador.';
     }
     try {
       await _auth.sendPasswordResetEmail(email: email.trim());

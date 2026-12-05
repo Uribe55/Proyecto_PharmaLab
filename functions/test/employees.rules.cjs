@@ -162,7 +162,7 @@ function userDocument(overrides = {}) {
     estado: true,
     fecha_registro: serverTimestamp(),
     empleado_id: 'EMP004',
-    credencial_estado: 'temporal',
+    credencial_estado: 'normal',
     ...overrides,
   };
 }
@@ -469,4 +469,26 @@ test('sesión vieja no recupera permisos después del cambio; nueva sesión sí'
   await assertFails(getDoc(doc(old, 'categorias/TEST')));
   await assertSucceeds(getDoc(doc(fresh, 'categorias/TEST')));
   await assertFails(updateDoc(doc(fresh, 'usuarios/seller'), {credencial_desde:0}));
+});
+
+
+test('entrega: nuevo empleado normal accede; alta temporal no permitida', async () => {
+  await assertFails(createEmployee('admin', {user: {credencial_estado: 'temporal'}}));
+  await assertSucceeds(createEmployee());
+  const user = await getDoc(doc(db('newemployee'), 'usuarios/newemployee'));
+  assert.equal(user.data().credencial_estado, 'normal');
+  await env.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), 'categorias/TEST_ENTREGA'), {nombre:'Prueba', estado:true});
+  });
+  await assertSucceeds(getDoc(doc(db('newemployee'), 'categorias/TEST_ENTREGA')));
+});
+
+test('entrega: una credencial con error sigue bloqueada y no puede normalizarse desde cliente', async () => {
+  await env.withSecurityRulesDisabled(async context => {
+    const root = context.firestore();
+    await updateDoc(doc(root, 'usuarios/seller'), {credencial_estado:'error'});
+    await setDoc(doc(root, 'categorias/TEST_ERROR'), {nombre:'Prueba', estado:true});
+  });
+  await assertFails(getDoc(doc(db('seller'), 'categorias/TEST_ERROR')));
+  await assertFails(updateDoc(doc(db('seller'), 'usuarios/seller'), {credencial_estado:'normal'}));
 });

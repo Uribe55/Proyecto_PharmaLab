@@ -1,7 +1,6 @@
 "use strict";
 // Transporte HTTP independiente. La lógica comercial permanece en las transacciones existentes.
 const http = require("node:http");
-const {resetEmployeePassword, changeEmployeePassword} = require("./employee_credentials");
 const {Metrics} = require("./performance");
 const {confirmOrder, operationResult} = require("./orders");
 const {cancelOrder, assignOrder, transitionDelivery, approveOrder} = require("./order_actions");
@@ -85,13 +84,7 @@ function createServer({db, auth, production = false, origins = [], limit = 60, m
           }))
         : undefined;
       let route, result;
-      if (req.method === "POST" && (route = /^\/api\/employees\/([\w-]{1,128})\/reset-password$/.exec(path))) {
-        throttle(`credential-reset:${token.uid}`, 5);
-        result = await resetEmployeePassword(db, auth, token, route[1], body);
-      } else if (req.method === "POST" && path === "/api/employees/change-password") {
-        throttle(`credential-change:${token.uid}`, 5);
-        result = await changeEmployeePassword(db, auth, token, body);
-      } else if (req.method === "POST" && path === "/api/orders") result = await confirmOrder(db, token.uid, body, {metrics, includeOrderSnapshot: true, beforeCommit: notify});
+      if (req.method === "POST" && path === "/api/orders") result = await confirmOrder(db, token.uid, body, {metrics, includeOrderSnapshot: true, beforeCommit: notify});
       else if (req.method === "GET" && (route = /^\/api\/operations\/([\w-]{1,128})$/.exec(path))) result = await operationResult(db, token.uid, route[1]);
       else if (req.method === "POST" && (route = /^\/api\/orders\/([\w-]{1,128})\/(cancel|assign|approve)$/.exec(path))) {
         const action = {cancel: cancelOrder, assign: assignOrder, approve: approveOrder}[route[2]];

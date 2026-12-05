@@ -10,8 +10,7 @@ const {getAuth} = require('firebase-admin/auth');
 const {getFirestore} = require('firebase-admin/firestore');
 const {createServer} = require('../src/http_app');
 const {randomBytes} = require('node:crypto');
-const delay = ms => new Promise(resolve=>setTimeout(resolve,ms));
-test('HTTP/Auth/Firestore: reset real en emulador, cambio y revocación lógica',async()=>{
+test('Entrega: endpoints de credenciales retirados y contraseña asignada conservada',async()=>{
   const app=initializeApp({projectId:'demo-pharmalab'},'credentials-integration');
   const auth=getAuth(app),db=getFirestore(app);
   const server=createServer({db,auth,limit:60});
@@ -28,7 +27,7 @@ test('HTTP/Auth/Firestore: reset real en emulador, cambio y revocación lógica'
   }
   try{
     await db.doc(`usuarios/${admin.uid}`).set({rol:'administrador',estado:true,correo:adminEmail});
-    await db.doc(`usuarios/${driver.uid}`).set({rol:'repartidor',estado:true,correo:driverEmail,empleado_id:empId});
+    await db.doc(`usuarios/${driver.uid}`).set({rol:'repartidor',estado:true,correo:driverEmail,empleado_id:empId,credencial_estado:'normal'});
     await db.doc(`empleado/${empId}`).set({usuario_id:driver.uid,cargo:'Repartidor',estado:true});
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
     const base=`http://127.0.0.1:${server.address().port}`;
@@ -39,25 +38,15 @@ test('HTTP/Auth/Firestore: reset real en emulador, cambio y revocación lógica'
     const adminSession=await signIn(adminEmail,original),old=await signIn(driverEmail,original);
     assert.ok(adminSession.ok&&old.ok);
     const path=`/api/employees/${driver.uid}/reset-password`;
-    assert.equal((await call(path,old.token,{motivo:'prueba'})).status,403);
-    const reset=await call(path,adminSession.token,{motivo:'prueba emulada'});
-    assert.equal(reset.status,200);
-    const temp=reset.data.data.passwordTemporal;
-    assert.equal((await signIn(driverEmail,original)).ok,false);
-    assert.equal((await db.doc(`usuarios/${driver.uid}`).get()).get('credencial_estado'),'temporal');
-    assert.ok([401,403].includes((await call('/api/deliveries/test/transition',old.token,{state:'en_ruta'})).status));
-    await delay(1500);
-    const tempSession=await signIn(driverEmail,temp);assert.ok(tempSession.ok);
+    assert.equal((await call(path,old.token,{motivo:'prueba'})).status,404);
+    assert.equal((await call(path,adminSession.token,{motivo:'prueba'})).status,404);
     const next='NewPersonalPass123!';
-    assert.equal((await call('/api/employees/change-password',tempSession.token,{password:next})).status,200);
-    assert.equal((await signIn(driverEmail,temp)).ok,false);
+    assert.equal((await call('/api/employees/change-password',old.token,{password:next})).status,404);
+    assert.ok((await signIn(driverEmail,original)).ok);
+    assert.equal((await signIn(driverEmail,next)).ok,false);
     assert.equal((await db.doc(`usuarios/${driver.uid}`).get()).get('credencial_estado'),'normal');
-    assert.ok((await signIn(driverEmail,next)).ok);
-    assert.ok([401,403].includes((await call('/api/deliveries/test/transition',old.token,{state:'en_ruta'})).status));
     const history=await db.collection(`usuarios/${driver.uid}/historial_credenciales`).get();
-    assert.equal(history.size,2);
-    const serialized=JSON.stringify(history.docs.map(d=>d.data()));
-    assert.ok(!serialized.includes(temp)&&!serialized.includes(next));
+    assert.equal(history.size,0);
   }finally{
     if(server.listening)await new Promise(resolve=>server.close(resolve));
     await db.recursiveDelete(db.doc(`usuarios/${driver.uid}`));

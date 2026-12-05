@@ -240,7 +240,7 @@ class EmployeeDraft {
       'estado': estado,
       'fecha_registro': fechaRegistro,
       'empleado_id': empleadoId,
-      'credencial_estado': 'temporal',
+      'credencial_estado': 'normal',
     };
   }
 }

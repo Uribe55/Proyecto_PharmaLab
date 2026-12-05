@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../models/app_user.dart';
 import '../services/pharma_service.dart';
-import '../services/employee_credentials_api.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_text_field.dart';
 import '../widgets/pharma_logo.dart';
@@ -55,9 +54,12 @@ class _LoginScreenState extends State<LoginScreen> {
     }
 
     if (PharmaService.instance.passwordChangeRequired) {
-      final temporary = _passwordController.text;
-      _passwordController.clear();
-      await _changeTemporaryPassword(temporary);
+      await PharmaService.instance.logout();
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = 'Cuenta con credencial pendiente. Contacta al administrador.';
+      });
       return;
     }
 
@@ -66,105 +68,6 @@ class _LoginScreenState extends State<LoginScreen> {
         builder: (_) => homeForRole(PharmaService.instance.role),
       ),
     );
-  }
-
-  Future<void> _changeTemporaryPassword(String temporary) async {
-    final first = TextEditingController();
-    final second = TextEditingController();
-    final key = GlobalKey<FormState>();
-    final route = DialogRoute<String>(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Cambia tu contraseña temporal'),
-        content: SingleChildScrollView(
-          child: Form(
-            key: key,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text(
-                  'Define una contraseña personal de al menos 12 caracteres, con mayúscula, minúscula y número.',
-                ),
-                TextFormField(
-                  controller: first,
-                  obscureText: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Nueva contraseña',
-                  ),
-                  validator: (value) {
-                    final text = value ?? '';
-                    if (text == temporary ||
-                        text.startsWith('PL-TMP!') ||
-                        text.length < 12 ||
-                        text.length > 128 ||
-                        !RegExp(r'[A-Z]').hasMatch(text) ||
-                        !RegExp(r'[a-z]').hasMatch(text) ||
-                        !RegExp(r'[0-9]').hasMatch(text)) {
-                      return 'Elige una contraseña nueva y segura.';
-                    }
-                    return null;
-                  },
-                ),
-                TextFormField(
-                  controller: second,
-                  obscureText: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Repetir contraseña',
-                  ),
-                  validator: (value) => value == first.text
-                      ? null
-                      : 'Las contraseñas no coinciden.',
-                ),
-              ],
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (key.currentState!.validate()) {
-                Navigator.of(dialogContext).pop(first.text);
-              }
-            },
-            child: const Text('Cambiar contraseña'),
-          ),
-        ],
-      ),
-    );
-    final password = await Navigator.of(
-      context,
-      rootNavigator: true,
-    ).push(route);
-
-    await route.completed;
-
-    first.dispose();
-    second.dispose();
-    String? message;
-    try {
-      if (password != null) {
-        await EmployeeCredentialsApi.change(password);
-        message =
-            'Contraseña actualizada. Inicia sesión con la nueva contraseña.';
-      }
-    } on StateError catch (error) {
-      message = error.message;
-    } catch (_) {
-      message = 'No se confirmó el cambio. Contacta al administrador.';
-    } finally {
-      await PharmaService.instance.logout();
-    }
-    if (!mounted) return;
-    setState(() => _loading = false);
-    if (message != null) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(message)));
-    }
   }
 
   Future<void> _showDemoAccounts() async {

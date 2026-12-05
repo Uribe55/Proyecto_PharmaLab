@@ -216,7 +216,7 @@ class EmployeeRepository {
     }
     if (password.length < 6) {
       return const EmployeeRegistrationResult(
-        error: 'La contraseña temporal debe tener al menos 6 caracteres.',
+        error: 'La contraseña asignada debe tener al menos 6 caracteres.',
       );
     }
     if (_auth.currentUser == null ||

@@ -261,7 +261,7 @@ service cloud.firestore {
         && request.resource.data.correo is string
         && request.resource.data.correo.size() > 0
         && request.resource.data.telefono is string
-        && request.resource.data.credencial_estado == 'temporal'
+        && request.resource.data.credencial_estado == 'normal'
         && request.resource.data.rol in ['vendedor', 'repartidor', 'administrador']
         && request.resource.data.estado is bool
         && request.resource.data.fecha_registro == request.time
