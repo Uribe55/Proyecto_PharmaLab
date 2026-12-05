@@ -253,25 +253,100 @@ test("emisor FCM encola una vez y envía solo al UID destinatario", async () => 
   try {
     await db.doc("dispositivos_fcm/FID_CLIENT").set({uid: identities.cliente.uid, activo: true});
     await db.doc("dispositivos_fcm/FID_OTHER").set({uid: identities.otro.uid, activo: true});
+    await db.doc("dispositivos_fcm/FID_SELLER").set({uid: identities.vendedor.uid, activo: true});
+    const created = await notify("/api/orders", "cliente", order("notify-1"));
+    assert.equal(created.status, 200);
     assert.equal((await notify("/api/orders", "cliente", order("notify-1"))).status, 200);
-    assert.equal((await notify("/api/orders", "cliente", order("notify-1"))).status, 200);
-    await waitFor(() => sent.length >= 1);
+    await waitFor(() => sent.some((message) => message.data.uid === identities.cliente.uid));
     await new Promise((resolve) => setTimeout(resolve, 100));
-    assert.equal(sent.length, 1);
-    assert.equal(sent[0].fid, "FID_CLIENT");
-    assert.equal(sent[0].data.uid, identities.cliente.uid);
-    assert.equal(sent[0].data.pedido_numero, "PED002");
+    const clientMessages = sent.filter((message) => message.data.uid === identities.cliente.uid);
+    assert.equal(clientMessages.length, 1);
+    assert.equal(clientMessages[0].fid, "FID_CLIENT");
+    assert.equal(clientMessages[0].data.pedido_numero, "PED002");
     // Mensaje solo de datos: Android no puede mostrarlo sin pasar por el
     // filtro de UID del cliente.
-    assert.equal(sent[0].notification, undefined);
-    assert.equal(sent[0].android.priority, "high");
-    assert.equal(sent[0].data.mensaje, "Pedido PED002 recibido y en revisión.");
+    assert.equal(clientMessages[0].notification, undefined);
+    assert.equal(clientMessages[0].android.priority, "high");
+    assert.equal(clientMessages[0].data.mensaje, "Pedido PED002 recibido y en revisión.");
     const outbox = await db.collection("notificaciones_outbox").get();
-    assert.equal(outbox.size, 1);
-    assert.equal(outbox.docs[0].get("estado_envio"), "enviado");
+    const clientEvents = outbox.docs.filter((doc) => doc.get("uid") === identities.cliente.uid);
+    assert.equal(clientEvents.length, 1);
+    assert.equal(clientEvents[0].get("estado_envio"), "enviado");
+    await waitFor(async () => {
+      const tasks = await db.collection("notificaciones_outbox").where("tipo", "==", "pedido_nuevo_vendedores").get();
+      return tasks.size === 1 && tasks.docs[0].get("estado_envio") === "enviado";
+    });
+    await notifications.dispatchPending(db, messaging);
+    const sellerMessages = sent.filter((message) => message.data.uid === identities.vendedor.uid);
+    assert.equal(sellerMessages.length, 1);
+    assert.match(sellerMessages[0].data.mensaje, /Nuevo pedido PED002/);
+    assert.equal(sent.some((message) => message.data.uid === identities.otro.uid), false);
+    const approve = `/api/orders/${created.body.data.orderId}/approve`;
+    assert.equal((await notify(approve, "vendedor", {})).status, 200);
+    await waitFor(() => sent.some((message) => message.data.estado === "aprobado"));
+    assert.equal((await notify(approve, "vendedor", {})).status, 200);
+    await notifications.dispatchPending(db, messaging);
+    const approved = sent.filter((message) => message.data.estado === "aprobado");
+    assert.equal(approved.length, 1);
+    assert.equal(approved[0].data.uid, identities.cliente.uid);
+    assert.equal(approved[0].notification, undefined);
   } finally {
     await new Promise((resolve) => notifyServer.close(resolve));
   }
+});
+
+test("FCM sin dispositivo reintenta, entrega tras registro y limita la espera", async () => {
+  const now = Date.now();
+  const sent = [];
+  const messaging = {send: async (message) => { sent.push(message); return "ok"; }};
+  const id = await notifications.enqueue(db, notifications.buildEvent({
+    orderId: "ORD_NO_DEVICE", state: "aprobado", recipientUid: identities.cliente.uid,
+    orderNumber: "PED901", now,
+  }), now);
+  const ref = db.doc(`notificaciones_outbox/${id}`);
+  await notifications.dispatchPending(db, messaging, {now});
+  assert.equal(sent.length, 0);
+  assert.equal((await ref.get()).get("estado_envio"), "pendiente");
+  assert.equal((await ref.get()).get("detalle"), "sin_dispositivos");
+  await db.doc("dispositivos_fcm/FID_LATE").set({uid: identities.cliente.uid, activo: true});
+  await notifications.dispatchPending(db, messaging, {now: now + notifications.retryDelay(1)});
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].data.uid, identities.cliente.uid);
+  const delivered = await ref.get();
+  assert.equal(delivered.get("estado_envio"), "enviado");
+  assert.equal(delivered.get("detalle"), "completo");
+  assert.equal(delivered.get("ultimo_error"), undefined);
+  const orphan = await notifications.enqueue(db, notifications.buildEvent({
+    orderId: "ORD_ORPHAN", state: "aprobado", recipientUid: "uid_sin_dispositivo", now,
+  }), now);
+  await db.doc(`notificaciones_outbox/${orphan}`).update({intentos: notifications.MAX_ATTEMPTS - 1});
+  await notifications.dispatchPending(db, messaging, {now});
+  assert.equal((await db.doc(`notificaciones_outbox/${orphan}`).get()).get("estado_envio"), "fallido");
+});
+
+test("FCM vendedores: filtra vínculos y recupera expansión sin duplicar avisos", async () => {
+  const batch = db.batch();
+  for (const kind of ["inactivo", "restringido", "duplicado", "sin_vinculo"]) {
+    batch.set(db.doc(`usuarios/${kind}`), {rol: "vendedor", estado: kind !== "inactivo",
+      credencial_estado: kind === "restringido" ? "error" : "normal"});
+    if (kind !== "sin_vinculo") batch.set(db.doc(`empleado/${kind}`), {usuario_id: kind, cargo: "Vendedor", estado: true});
+  }
+  batch.set(db.doc("empleado/duplicado_extra"), {usuario_id: "duplicado", cargo: "Repartidor", estado: true});
+  await batch.commit();
+  const initial = db.batch();
+  const id = notifications.enqueueSellersInTransaction(initial, db, {
+    orderId: "ORD_SELLER", state: "pendiente", orderNumber: "PED_TEST", eventKey: "creation", now: Date.now(),
+  });
+  await initial.commit();
+  await notifications.dispatchPending(db, {send: async () => "ok"});
+  const children = await db.collection("notificaciones_outbox").where("tipo", "==", "pedido_estado").get();
+  assert.deepEqual(children.docs.map((doc) => doc.get("uid")), [identities.vendedor.uid]);
+  const child = children.docs[0];
+  await child.ref.update({estado_envio: "enviado"});
+  await db.doc(`notificaciones_outbox/${id}`).update({estado_envio: "pendiente"});
+  await notifications.dispatchPending(db, {send: async () => { throw new Error("No debe reenviar"); }});
+  assert.equal((await child.ref.get()).get("estado_envio"), "enviado");
+  assert.equal((await db.collection("notificaciones_outbox").where("tipo", "==", "pedido_estado").get()).size, 1);
 });
 
 test("recupera eventos varados en enviando tras un reinicio de Render", async () => {

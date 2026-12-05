@@ -74,14 +74,18 @@ function createServer({db, auth, production = false, origins = [], limit = 60, m
       // pero tampoco se pierde el aviso si Render se reinicia después del
       // commit. El envío real se dispara en segundo plano.
       const notify = messaging
-        ? (tx, change) => notifications.enqueueInTransaction(tx, db, notifications.buildEvent({
+        ? (tx, change) => {
+          const event = {
             orderId: change.orderId,
             state: change.state,
             recipientUid: change.recipientUid,
             orderNumber: change.orderNumber,
             now: change.occurredAtMs,
             eventKey: String(change.occurredAtMs || ""),
-          }))
+          };
+          notifications.enqueueInTransaction(tx, db, notifications.buildEvent(event));
+          if (change.state === "pendiente") notifications.enqueueSellersInTransaction(tx, db, event);
+        }
         : undefined;
       let route, result;
       if (req.method === "POST" && path === "/api/orders") result = await confirmOrder(db, token.uid, body, {metrics, includeOrderSnapshot: true, beforeCommit: notify});

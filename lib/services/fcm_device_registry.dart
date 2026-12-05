@@ -43,16 +43,16 @@ class FcmDeviceRegistry {
       // regla lo rechaza y el documento compuesto siguiente asume el registro.
       await _devices.doc(fid).set(legacy);
     } catch (error) {
-      debugPrint('No se pudo actualizar la instalación FCM histórica: '
-          '${error.runtimeType}');
+      debugPrint(
+        'No se pudo actualizar la instalación FCM histórica: '
+        '${error.runtimeType}',
+      );
     }
     try {
-      await _devices.doc(documentId(fid, uid)).set({
-        ...legacy,
-        'fid': fid,
-      });
+      await _devices.doc(documentId(fid, uid)).set({...legacy, 'fid': fid});
     } catch (error) {
-      debugPrint('No se pudo registrar la instalación FCM: ${error.runtimeType}');
+      final code = error is FirebaseException ? error.code : error.runtimeType;
+      debugPrint('No se pudo registrar la instalación FCM: $code');
     }
   }
 
@@ -76,8 +76,10 @@ class FcmDeviceRegistry {
         });
       });
     } catch (error) {
-      debugPrint('No se pudo desactivar la instalación FCM: '
-          '${error.runtimeType}');
+      debugPrint(
+        'No se pudo desactivar la instalación FCM: '
+        '${error.runtimeType}',
+      );
     }
   }
 

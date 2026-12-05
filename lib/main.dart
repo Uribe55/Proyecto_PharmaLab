@@ -91,7 +91,17 @@ class _PharmaLabAppState extends State<PharmaLabApp>
     // al volver se recarga el historial del UID activo.
     if (state == AppLifecycleState.resumed) {
       unawaited(NotificationService.instance.refresh());
+      if (PharmaService.instance.usesFirebase) {
+        unawaited(_refreshPushRegistration());
+      }
     }
+  }
+
+  Future<void> _refreshPushRegistration() async {
+    // Recupera fallos transitorios de arranque o de escritura del dispositivo.
+    // Se toma el UID después del await para respetar un cambio de cuenta.
+    await PushService.instance.initialize();
+    await PushService.instance.bindUser(PharmaService.instance.uid);
   }
 
   /// Mantiene el historial y el registro FCM aislados por UID.

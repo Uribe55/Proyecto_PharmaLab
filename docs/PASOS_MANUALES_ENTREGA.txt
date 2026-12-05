@@ -1,5 +1,14 @@
 PHARMALAB - ENTREGA: PASOS MANUALES (05/12/2026)
 
+ACTUALIZACION FCM: consultar FCM_CORRECCION_Y_PRUEBA.txt.
+Instalar APK corregido en AMBOS telefonos y abrir las sesiones para registrar
+las instalaciones. Los avisos nuevos a vendedores y reintentos requieren
+actualizar Render CON AUTORIZACION; no se desplego durante esta correccion.
+No modificar masivamente eventos historicos enviado/sin_dispositivos.
+Validacion local: 630 aprobadas, 0 fallidas; analyze limpio; audit produccion 0.
+La verificacion fisica de entrega sigue pendiente.
+
+
 La integración de diseño autoriza respaldos y commits LOCALES. No se hicieron
 push, despliegues ni cambios en Firebase real. No ejecutar migraciones antiguas.
 

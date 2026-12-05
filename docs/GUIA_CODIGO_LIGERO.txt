@@ -1,0 +1,42 @@
+PHARMALAB - CODIGO FUENTE LIGERO PARA REVISION
+
+La copia conserva el codigo, tests, assets, backend, lockfiles, scripts,
+reglas/indices Firestore y configuracion publica Firebase del proyecto original.
+Incluye los wrappers Gradle necesarios. No modifica logica ni dependencias.
+
+Se excluyen: build, .dart_tool, .gradle, .kotlin, node_modules, .git,
+.firebase (respaldos/datos locales), logs, APK, local.properties y claves privadas.
+Son salidas regenerables o archivos propios del equipo; no se necesitan para
+revisar el codigo. Los respaldos y el APK del propietario no se eliminaron.
+
+PARA ABRIR EN OTRO EQUIPO
+1. Extraer completamente el ZIP en una carpeta local. No ejecutarlo dentro del ZIP.
+2. Instalar Flutter compatible con Dart 3.13.5 (validado con Flutter 3.47.7),
+   Android SDK y JDK compatibles. Backend: Node 22 declarado en functions.
+3. Desde la raiz:
+   flutter pub get
+   flutter analyze
+   flutter test
+   npm.cmd --prefix functions ci
+4. Configurar las rutas SDK del nuevo equipo. android/local.properties se
+   regenera con las herramientas Flutter/Android; no copiar rutas del autor.
+5. Build de demostracion:
+   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Build-PharmaLab.ps1 -Demo
+   El script incorpora Render: https://pharmlab-api.onrender.com.
+   No ejecutar flutter run sin los parametros de Render: usar
+   scripts/Start-PharmaLab.ps1 -Mode Real -Device ID_DEL_TELEFONO
+   solo para pruebas autorizadas con Firebase real.
+
+FIREBASE Y FIRMA
+google-services.json y firebase_options.dart contienen configuracion publica
+de cliente y se conservan. No se incluyen cuentas de servicio, .env privados,
+key.properties ni keystores. Solicitar secretos por un canal privado si son
+necesarios para administrar el backend; no hacen falta para revisar el codigo.
+No desplegar reglas/Render ni modificar datos reales para abrir el proyecto.
+La conectividad remota requiere red, cuentas validas y configuracion del servidor;
+la copia no cambia el proyecto Firebase ni la URL de Render.
+La firma debug de otro equipo puede diferir: no desinstalar la app original sin
+respaldar antes el carrito y las operaciones offline pendientes.
+
+Para resultados de pruebas, alcance definitivo y pendientes fisicos consultar
+docs/CIERRE_FINAL_PHARMALAB.md y docs/PASOS_MANUALES_ENTREGA.txt.

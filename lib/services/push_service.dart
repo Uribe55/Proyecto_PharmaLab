@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -34,6 +35,7 @@ class PushService {
   StreamSubscription<String>? _registered;
   StreamSubscription<String>? _unregistered;
   bool _ready = false;
+  Future<void>? _initializing;
   String? _fid;
   String? _boundUid;
 
@@ -122,9 +124,7 @@ class PushService {
   static Future<void> handleBackgroundMessage(RemoteMessage message) async {
     final target = message.data['uid']?.toString();
     final body =
-        message.data['mensaje']?.toString() ??
-        message.notification?.body ??
-        '';
+        message.data['mensaje']?.toString() ?? message.notification?.body ?? '';
     if (target == null || target.trim().isEmpty || body.trim().isEmpty) return;
 
     final binding = PushBindingStore();
@@ -171,8 +171,10 @@ class PushService {
       );
       await store.write(uid, items.take(100).toList(growable: false));
     } catch (error) {
-      debugPrint('No se pudo guardar el aviso en segundo plano: '
-          '${error.runtimeType}');
+      debugPrint(
+        'No se pudo guardar el aviso en segundo plano: '
+        '${error.runtimeType}',
+      );
     } finally {
       await store.close();
     }
@@ -219,15 +221,23 @@ class PushService {
         payload: order,
       );
     } catch (error) {
-      debugPrint('No se pudo mostrar el aviso en segundo plano: '
-          '${error.runtimeType}');
+      debugPrint(
+        'No se pudo mostrar el aviso en segundo plano: '
+        '${error.runtimeType}',
+      );
     }
   }
 
   /// Inicializa FCM y las notificaciones locales. Es idempotente y no lanza:
   /// si el dispositivo no soporta push, la app sigue funcionando.
-  Future<void> initialize() async {
-    if (_ready) return;
+  Future<void> initialize() {
+    if (_ready && _fid != null) return Future<void>.value();
+    return _initializing ??= _initialize().whenComplete(() {
+      _initializing = null;
+    });
+  }
+
+  Future<void> _initialize() async {
     try {
       const android = AndroidInitializationSettings('ic_stat_pharmalab');
       const ios = DarwinInitializationSettings(
@@ -249,18 +259,24 @@ class PushService {
       );
 
       // El listener se registra antes de `register()` para no perder el FID.
+      // Un intento previo fallido no debe dejar listeners duplicados.
+      await _registered?.cancel();
+      await _unregistered?.cancel();
+      await _foreground?.cancel();
+      await _opened?.cancel();
       _registered = messaging.onRegistered.listen(_onRegistered);
       _unregistered = messaging.onUnregistered.listen(_onUnregistered);
-      await messaging.register();
-
       _foreground = FirebaseMessaging.onMessage.listen(_onForeground);
       _opened = FirebaseMessaging.onMessageOpenedApp.listen(_record);
+      await messaging.register().timeout(const Duration(seconds: 20));
 
       final initial = await messaging.getInitialMessage();
       if (initial != null) _record(initial);
       _ready = true;
     } catch (error) {
-      debugPrint('FCM no disponible: ${error.runtimeType}');
+      _ready = false;
+      final code = error is FirebaseException ? error.code : error.runtimeType;
+      debugPrint('FCM no disponible: $code');
     }
   }
 
@@ -328,10 +344,8 @@ class PushService {
     );
   }
 
-  bool _isForCurrentUser(RemoteMessage message) => belongsToUser(
-    message.data['uid']?.toString(),
-    _boundUid,
-  );
+  bool _isForCurrentUser(RemoteMessage message) =>
+      belongsToUser(message.data['uid']?.toString(), _boundUid);
 
   String _titleOf(RemoteMessage message) =>
       message.notification?.title ??

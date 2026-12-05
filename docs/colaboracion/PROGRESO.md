@@ -1,5 +1,29 @@
 # Progreso vigente al 04/12/2026
 
+## Corrección FCM posterior al cierre — 05/12/2026
+
+Reporte de dos teléfonos con sesiones abiertas y captura de outbox con
+`detalle: sin_dispositivos`. El emisor no encontraba instalación activa del
+destinatario; no era confirmación de entrega. Causa de configuración encontrada:
+manifest Android sin opt-in obligatorio de FID aunque el cliente usa register/
+onRegistered. Añadido firebase_messaging_installation_id_enabled=true. Brecha
+independiente: pedido nuevo notificaba solo al cliente, no al vendedor.
+
+Corrección local: registro FCM con reintento al resumir, inicialización concurrente
+compartida, timeout y limpieza de listeners; errores sin secretos. Sin dispositivos
+deja el aviso pendiente con reintento acotado, no enviado. Outbox transaccional
+extendido con distribución durable/idempotente a vendedores activos y vinculados;
+aprobación al cliente conservada. Reglas, índices, arquitectura de inventario y
+UI sin cambios. Datos históricos reales intactos; sin commit/push/despliegues.
+Validación definitiva: analyze limpio; 379 Flutter + 251 backend/reglas = 630
+aprobadas, 0 fallidas y 0 omitidas del runner; 1 callable excluido por requerir
+Functions fuera del alcance HTTP Render. npm audit --omit=dev: 0 vulnerabilidades.
+APK corregido generado (436 s), 83.911.987 bytes, firma debug existente válida.
+Manifest compilado FID=true; Render y Firebase correctos en tres ABI.
+SHA-256: 11E8E794495FE89CBA4DCA7CA1EB625693A56FEE03051D4BCFE459812FF18B3D.
+Ruta: build/app/outputs/flutter-apk/app-release.apk. Prueba física pendiente. La evidencia de 627 casos y APK de abajo es
+anterior a esta corrección. Guía: ../FCM_CORRECCION_Y_PRUEBA.txt.
+
 ## Integración final de diseño — estado vigente 05/12/2026
 
 Esta sección sustituye el alcance del cierre anterior. Usuario autoriza integrar

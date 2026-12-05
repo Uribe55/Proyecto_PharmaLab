@@ -1,0 +1,69 @@
+PHARMALAB - CORRECCION FCM (05/12/2026)
+
+CAUSAS Y EVIDENCIA
+1. La captura del usuario muestra detalle=sin_dispositivos. El emisor no encontro
+   ningun registro activo de dispositivos_fcm para el UID destinatario. Ese
+   documento es una entrega asignada; no demuestra entrega FCM al telefono.
+2. AndroidManifest.xml y el manifest compilado anterior no habilitaban
+   firebase_messaging_installation_id_enabled. El cliente usa register() y
+   onRegistered, que requieren esa opcion. Aceptar el permiso Android no basta
+   para registrar la instalacion FCM.
+   Fuente oficial: https://firebase.google.com/docs/cloud-messaging/flutter/get-started#enable_registration_using_firebase_installation_id
+3. El pedido nuevo solo encolaba un aviso para el cliente. Faltaba el aviso para
+   vendedores. El aviso de aprobacion al cliente ya existia y se conserva.
+
+CORRECCIONES LOCALES
+- Activacion FID en manifest Android; sin cambiar proyecto Firebase ni Render.
+- Arranque FCM compartido entre llamadas concurrentes, timeout de registro,
+  recuperacion al volver a primer plano y renovacion del vinculo del usuario.
+  Se cancelan listeners de intentos fallidos para no duplicar avisos.
+- Errores de registro muestran solo codigo/tipo en logs, nunca UID/FID/tokens.
+- Sin dispositivos: pendiente y reintento limitado, no enviado. Maximo 5 intentos
+  con esperas crecientes; si no se registra un telefono termina fallido. Al
+  registrar el dispositivo a tiempo, el siguiente intento puede entregar el aviso.
+- Nueva tarea durable de distribucion a vendedores, escrita junto al pedido.
+  El worker selecciona vendedores activos, con credencial normal y vinculo de
+  empleado unico/coherente, y crea avisos individuales idempotentes por UID.
+  No agrega consultas de personal a la transaccion de inventario. Sus hijos se
+  procesan en el siguiente ciclo del dispatcher (intervalo actual: 30 segundos).
+- Sin cambios en reglas, indices, FEFO, stock, deuda, pedidos ni UI. Mensajes
+  data-only y filtro de UID se mantienen: ninguna cuenta ve avisos de otra.
+
+COMO COMPROBARLO EN DOS TELEFONOS
+1. Instalar el APK corregido EN AMBOS, abrir la app e iniciar sesion como cliente
+   y vendedor respectivamente. Conservar datos locales; no desinstalar sin
+   respaldar cola/carrito. Permitir notificaciones y comprobar el canal Pedidos
+   PharmaLab en ajustes Android. No usar Forzar detencion.
+2. En Firebase Console comprobar dispositivos_fcm: registros activos para ambas
+   cuentas y plataforma android. Pueden existir documento historico y compuesto;
+   el emisor deduplica por FID. No copiar IDs ni credenciales a informes publicos.
+3. Con cuentas de prueba autorizadas, crear un NUEVO pedido desde cliente.
+   El vendedor debe recibir Nuevo pedido ... pendiente de revision. Comprobar
+   tipo=pedido_nuevo_vendedores y detalle=vendedores_encolados en la tarea;
+   los avisos finales por usuario tienen tipo=pedido_estado.
+4. Aprobar desde vendedor y comprobar aviso en cliente, primero con app abierta
+   y luego en segundo plano. Probar tambien asignacion con repartidor conectado.
+5. Outbox: completo significa aceptado por FCM, no confirma visualizacion del
+   sistema. sin_dispositivos indica ausencia de registros activos. Consultar
+   ultimo_error si hay fallo. Esperar el siguiente_intento cuando corresponda.
+
+DESPLIEGUE Y LIMITES
+El nuevo APK necesita instalarse para activar FID. Los cambios de distribucion
+a vendedores/reintentos requieren publicar el backend en Render con autorizacion.
+No se desplego, hizo push ni modifico Firebase real durante la correccion.
+Las reglas locales ya permiten registrar el dispositivo propio: no se debilitan
+ni se publican de nuevo automaticamente. Si el registro sigue fallando, obtener
+el codigo de error FCM desde logs con el telefono conectado; no enviar secretos.
+La captura si coincide con el codigo anterior: se descarta la sospecha basada en
+que faltaba detalle. Los eventos historicos marcados enviado/sin_dispositivos NO
+se reabren ni modifican masivamente. Probar eventos nuevos tras registrar ambos.
+Sin telefono conectado por ADB durante la revision: entrega fisica pendiente.
+
+Resultados automatizados y APK definitivo: consultar PROGRESO.md vigente.
+
+VERIFICACION FINAL: analyze limpio; 379 Flutter + 251 backend/reglas = 630
+aprobadas, 0 fallidas. Runner: 0 omitidas; 1 callable excluido (Functions).
+npm audit --omit=dev: 0 vulnerabilidades. APK release demo generado, firma
+debug existente valida, FID=true, Render/Firebase verificados en tres ABI.
+APK: build/app/outputs/flutter-apk/app-release.apk (83.911.987 bytes).
+SHA-256: 11E8E794495FE89CBA4DCA7CA1EB625693A56FEE03051D4BCFE459812FF18B3D.

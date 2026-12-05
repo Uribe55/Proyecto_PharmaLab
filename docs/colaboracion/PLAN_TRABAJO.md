@@ -1,5 +1,15 @@
 # Plan colaborativo
 
+## Corrección FCM autorizada — 05/12/2026
+
+Estabilidad revisa el envío existente de funcionalidades por reporte del usuario.
+Brecha comprobada: pedido nuevo solo notifica al cliente. Extender el outbox
+transaccional con distribución durable a vendedores activos/vinculados, sin
+alterar inventario, FEFO, Auth, reglas ni pantallas. Mantener aislamiento por UID,
+FID y mensajes data-only. Verificar aprobación al cliente con transporte simulado
+y registrar límites del diagnóstico remoto. Pruebas en demo/emuladores; sin push,
+despliegues, claves nuevas ni modificaciones de Firebase real.
+
 ## Integración final de diseño autorizada — 05/12/2026
 
 Integrador/estabilidad: incorporar `origin/feature/diseno-ui` (`b8c6901`) sobre

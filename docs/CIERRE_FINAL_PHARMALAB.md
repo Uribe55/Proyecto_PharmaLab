@@ -1,5 +1,25 @@
 # Cierre final de PharmaLab — 05/12/2026
 
+## Corrección FCM posterior al cierre (05/12/2026)
+
+Estado vigente: 630 pruebas aprobadas (379 Flutter y 251 backend/reglas),
+0 fallidas; analyze limpio y npm audit --omit=dev sin vulnerabilidades.
+El runner reporta 0 omitidas; 1 callable queda excluido por requerir Functions.
+Dos teléfonos con sesión activa: outbox sin_dispositivos revela ausencia de
+registro del destinatario, no entrega efectiva. Corregido opt-in FID Android,
+reintento de registro al resumir y distribución durable a vendedores activos.
+Aprobación al cliente conservada. Sin cambios visuales, reglas o inventario.
+Guía: [FCM_CORRECCION_Y_PRUEBA.txt](FCM_CORRECCION_Y_PRUEBA.txt).
+APK corregido generado: build/app/outputs/flutter-apk/app-release.apk,
+83.911.987 bytes; firma debug existente válida; FID=true y configuración
+Render/Firebase verificados en tres ABI. SHA-256:
+11E8E794495FE89CBA4DCA7CA1EB625693A56FEE03051D4BCFE459812FF18B3D.
+Instalación en ambos equipos y despliegue del
+backend Render requieren completar los pasos autorizados; entrega física
+pendiente. No se hizo commit, push, despliegue ni modificación de Firebase real.
+Los resultados y hash del APK de integración que siguen son históricos.
+
+
 ## Integración final de diseño: estado vigente
 
 **Esta sección prevalece sobre el cierre previo documentado más abajo.**

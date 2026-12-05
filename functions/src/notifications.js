@@ -2,7 +2,8 @@
 // Emisor FCM con outbox persistente. Se ejecuta después del commit de la
 // operación comercial y nunca participa de la transacción de inventario.
 const {createHash} = require("node:crypto");
-const {Timestamp} = require("firebase-admin/firestore");
+const {Timestamp, FieldValue} = require("firebase-admin/firestore");
+const {employeeLinkMatches} = require("./employee_access");
 
 const MAX_ATTEMPTS = 5;
 const BASE_DELAY_MS = 60_000;
@@ -114,6 +115,39 @@ function enqueueInTransaction(tx, db, event, now = Date.now()) {
   return id;
 }
 
+// El pedido y esta tarea se confirman juntos. Los destinatarios se resuelven
+// después, sin añadir consultas de personal a la transacción de inventario.
+function enqueueSellersInTransaction(tx, db, change) {
+  const event = buildEvent({...change, recipientUid: "__vendedores__"});
+  return enqueueInTransaction(tx, db, {...event, tipo: "pedido_nuevo_vendedores"}, change.now);
+}
+
+async function expandSellers(db, reference, event, now) {
+  const [users, employees] = await Promise.all([
+    db.collection("usuarios").where("rol", "==", "vendedor").get(),
+    db.collection("empleado").get(),
+  ]);
+  let count = 0;
+  for (const user of users.docs) {
+    const profile = user.data();
+    const linked = employees.docs.filter((employee) => employee.get("usuario_id") === user.id);
+    if (linked.length !== 1 || (profile.credencial_estado ?? "normal") !== "normal" ||
+        !employeeLinkMatches(profile, linked[0].data(), linked[0].id, user.id)) continue;
+    // ID por pedido/ocurrencia/UID: recuperar la tarea tras un reinicio nunca
+    // sobrescribe un aviso ya enviado ni duplica el de un vendedor.
+    await enqueue(db, {...buildEvent({
+      orderId: event.pedido_id, state: "pendiente", recipientUid: user.id,
+      orderNumber: event.numero_comercial, eventKey: event.event_key,
+      now: event.creado_en.toMillis(),
+    }), mensaje: `Nuevo pedido ${event.numero_comercial || "sin número"} pendiente de revisión.`}, now);
+    count++;
+  }
+  await reference.update({
+    estado_envio: "enviado", detalle: count ? "vendedores_encolados" : "sin_vendedores_activos",
+    destinatarios: count, enviado_en: Timestamp.fromMillis(now), actualizado_en: Timestamp.fromMillis(now),
+  });
+}
+
 async function claim(db, reference, now) {
   return db.runTransaction(async (transaction) => {
     const snapshot = await transaction.get(reference);
@@ -211,9 +245,11 @@ async function finish(db, reference, event, result, now) {
   if (result.total === 0) {
     await reference.update({
       ...base,
-      estado_envio: "enviado",
+      estado_envio: attempts >= MAX_ATTEMPTS ? "fallido" : "pendiente",
       detalle: "sin_dispositivos",
-      enviado_en: Timestamp.fromMillis(now),
+      ultimo_error: "no_active_devices",
+      siguiente_intento: Timestamp.fromMillis(now + retryDelay(attempts)),
+      ...(attempts >= MAX_ATTEMPTS ? {fallido_en: Timestamp.fromMillis(now)} : {}),
     });
     return "sin_dispositivos";
   }
@@ -223,6 +259,7 @@ async function finish(db, reference, event, result, now) {
       estado_envio: "enviado",
       enviado_en: Timestamp.fromMillis(now),
       detalle: result.failed > 0 ? `parcial:${result.failed}` : "completo",
+      ultimo_error: result.failed > 0 ? result.lastCode : FieldValue.delete(),
     });
     return "enviado";
   }
@@ -305,6 +342,11 @@ async function dispatchPending(db, messaging, {now = Date.now(), limit = 10, log
     try {
       const event = await claim(db, reference, now);
       if (!event) continue;
+      if (event.tipo === "pedido_nuevo_vendedores") {
+        await expandSellers(db, reference, event, now);
+        processed += 1;
+        continue;
+      }
       const result = await sendToDevices(db, messaging, event);
       await finish(db, reference, event, result, now);
       processed += 1;
@@ -431,6 +473,7 @@ module.exports = {
   buildEvent,
   enqueue,
   enqueueInTransaction,
+  enqueueSellersInTransaction,
   enqueueForAction,
   requeueStale,
   dispatchPending,
