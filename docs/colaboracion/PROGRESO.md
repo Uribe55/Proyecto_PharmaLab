@@ -14,13 +14,13 @@ Las comprobaciones PROD siguientes proceden del reporte del usuario del 04/12/20
 | Edición de productos existentes | Usuario, teléfono + Firebase real | PROD | Conservar |
 | Limpieza de `unidadMedida`, conservando `unidad_medida` | Usuario, teléfono + Firebase real | PROD | Mantener lectura heredada y escritura oficial |
 | Historial del cliente sin error de consulta | Usuario, teléfono + Firebase real | PROD | Mantener filtro por farmacia y caché |
-| Publicación de reglas de la base previa al Bloque 2 | Usuario | PROD, publicación confirmada | No repetir aquella publicación; las nuevas reglas comerciales del Bloque 2 aún son locales |
+| Publicación de reglas de la base previa al Bloque 2 | Usuario | PROD, publicación confirmada | El usuario confirmó también la publicación y pruebas del Bloque 2; conservar ambas correcciones |
 | Índice `pedidos: id_cliente ASC + fecha_pedido DESC` | Usuario, creado manualmente y consulta comprobada | PROD | Conservar definición local versionada |
 | Análisis y suite Flutter | Última ejecución anterior a esta preparación | AUTO: analyze limpio; 224 pruebas aprobadas | Repetir al integrar cambios de código |
 | Seguridad/backend de las dos correcciones | Emulador: 10 + 13 pruebas de la última validación | AUTO: 23 aprobadas | No extrapolar a todos los endpoints o escenarios reales |
 | Pedidos múltiples, cancelación/restitución y logística | Código y pruebas en `functions/test/`, `test/`; evidencia histórica en docs | IMPLEMENTADO / cobertura automatizada existente | Integrante 1: validar extremos y teléfono; no reimplementar de entrada |
-| Gestión administrativa de farmacias y cuenta — Bloque 2 | Integrante 1: formulario existente, repositorio Firestore y auditoría atómica | IMPLEMENTADO / AUTO; pendiente de teléfono y publicación autorizada de nuevas reglas | Seguir guía del Bloque 2; no confundir con funciones base ya PROD |
-| Recuperación de empleados | Fuera del Bloque 2 | PENDIENTE de auditoría y validación dirigida | Integrante 1; no implementada en este bloque |
+| Gestión administrativa de farmacias y cuenta — Bloque 2 | Integrante 1: formulario existente, repositorio Firestore y auditoría atómica | PROD según usuario: gestión, deuda, bloqueo, regularización, activación/desactivación y eventos visibles | Conservar; UID actor y puntero no visibles en la captura aportada |
+| Recuperación de empleados | Integrante 1: propuesta de código Bloque 3 | CANDIDATO / AUTO parcial: 6 pruebas Node con dobles | Ejecutar Flutter y emuladores antes de desplegar |
 | Persistencia de sesión y carrito entre reinicios | Auth existente, carrito actual en memoria | PENDIENTE de verificación/completar | Integrante 2, separar sesión Auth de restauración del perfil/carrito |
 | Offline persistente general | Cola demo en memoria; SQLite solo para checkout pendiente | PENDIENTE | Integrante 2 define contrato sin duplicar compras |
 | Notificaciones FCM | Avisos actuales locales/simulados | PENDIENTE | Integrante 2; validar segundo plano/app cerrada |
@@ -61,3 +61,7 @@ Agregar una fila por tarea propia; no sustituir registros ajenos. Incluir fecha 
 | 04/12/2026: Bloque 2, administración de farmacias/cuenta | Integrante 1 | feature/estabilidad, base 92e8306 | IMPLEMENTADO / AUTO, no PROD | Servicio Pharma, formulario/lista de usuarios, widget historial, modelo/repositorio administrativo, perfil comercial cliente, dos variantes de reglas y pruebas; detalle en guía | Flutter 227; seguridad 6 + 41 + 58; backend dirigido 2; emulador localhost | Nuevas reglas sin publicar; pendiente teléfono; no se tocó Render | Revisar cambios y autorizar reglas/prueba física por separado |
 
 Los fallos posteriores deben registrarse como regresión nueva con entorno y evidencia; no borrar el antecedente PROD ni atribuirle cobertura que no tuvo.
+
+## Bloque 3 — candidato para revisión local
+
+Paquete preparado a partir del ZIP de la rama de estabilidad. 6 pruebas unitarias Node con dobles aprobadas; sintaxis Node comprobada. No se ejecutó Flutter, compilación de reglas ni integración con Auth/Firestore por falta de entorno instalado. No se publicaron reglas ni se desplegó Render. Ver `../BLOQUE_3_EMPLEADOS_GUIA.txt`.

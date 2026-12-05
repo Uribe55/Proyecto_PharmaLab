@@ -1,0 +1,61 @@
+PHARMALAB — BLOQUE 3: CANDIDATO DE IMPLEMENTACIÓN
+Base: archivos incluidos por el usuario en PharmaLab_Bloque3.zip (no se conoce el SHA exacto del ZIP).
+No desplegar sin completar las validaciones siguientes.
+
+ALCANCE
+- Conserva alta EMP###, correo institucional, repositorio, contador, recuperación de perfil huérfano, reglas comerciales del Bloque 2 y orders.js.
+- Endpoint POST /api/employees/{UID}/reset-password: administrador activo, sesión reciente, motivo, vínculo EMP/usuario/Auth, objetivo activo vendedor o repartidor. No restablece administradores ni clientes. Contraseña aleatoria en respuesta HTTPS no cacheable; no persistida. Revoca refresh tokens.
+- Endpoint POST /api/employees/change-password: sesión reciente con perfil temporal y auth_time válido. Contraseña personal (12–128 caracteres, mayúscula, minúscula, número, sin prefijo PL-TMP!). Revoca refresh tokens, exige iniciar sesión nuevamente.
+- Alta nueva: credencial_estado=temporal, cambio obligatorio antes de abrir el rol. Cuentas existentes sin campos nuevos conservan su acceso. La contraseña inicial sigue siendo definida por el administrador según el alta preexistente; la UI rechaza repetirla, el servidor no puede comparar con esa contraseña inicial arbitraria. Las contraseñas de reset generadas con prefijo reservado se rechazan como contraseña personal en el servidor.
+- Se corrige la rama Administrador de employeeProfileConsistent en las dos variantes de reglas. Por seguridad se impide desactivar administradores desde este flujo de edición; recuperación de administradores se reserva al responsable del proyecto Firebase. No hay mecanismo de superadmin nuevo.
+- Se añade bloqueo de credenciales en reglas y en transacciones de las acciones de pedidos/entregas del backend. Una sesión antigua no puede recuperar operaciones protegidas al cambiar la contraseña. Los datos ya descargados en caché no se borran remotamente; no se incorpora cierre visual forzado de una sesión ya abierta ni se modifica persistencia/offline de los compañeros. La pantalla de login sí bloquea el acceso al rol cuando hay cambio obligatorio.
+- La interfaz de recuperación se encuentra en Administrador > Empleados > Editar empleado activo (no en edición de farmacia ni en Usuarios genéricos). Para empleados con dominio institucional, recuperar contraseña por correo muestra indicación de contactar al administrador.
+
+MODELO NUEVO
+usuarios/{uid}: credencial_estado (normal, temporal, restableciendo, cambiando, error), credencial_desde (entero, epoch segundos de auth_time mínimo), credencial_operacion (identificador del último intento).
+usuarios/{uid}/historial_credenciales/{evento}: actor_uid, empleado_uid, tipo, motivo, fecha_inicio, resultado, fecha_fin. Solo servidor crea/actualiza; administrador activo puede consultar. La auditoría NO guarda contraseñas ni tokens.
+Bloqueo previo a modificar Auth, actualización Auth y revocación, luego finalización transaccional de perfil y auditoría. No hay transacción distribuida entre Auth y Firestore. Ante error, se conserva bloqueo; no reintentar a ciegas. Si el proceso se interrumpe en restableciendo/cambiando, el responsable debe investigar el evento y verificar que no haya solicitud en curso antes de cualquier recuperación manual; no cambiar a normal para sortear el bloqueo. Para una cuenta no administradora en estado error, administrador puede iniciar un restablecimiento nuevo tras confirmar el estado. Si hay timeout y no se recibió contraseña, revisar antes de solicitar otra. Los errores de cuentas administradoras requieren intervención del responsable Firebase.
+
+VALIDACIÓN REALIZADA AQUÍ
+Node 22: node --test functions/test/employee_credentials.unit.cjs, 6/6 aprobadas con dobles de Firestore y Auth, sin acceso remoto.
+node --check para módulos Node y nuevas pruebas: sintaxis válida.
+No se ejecutaron flutter analyze, flutter test, compilación de reglas Firebase ni pruebas con SDK real: Flutter/Dart, Firebase CLI y dependencias Node no están instalados en el entorno de revisión. Las pruebas de emulador incluidas son candidatas no ejecutadas. No hay certificación de producción ni garantía de que el código Dart compile hasta comprobarlo.
+
+INTEGRACIÓN LOCAL (PowerShell, raíz del proyecto)
+1) git branch --show-current; git status. Trabajar en feature/estabilidad, guardar respaldo/commit de cambios previos y coordinar login, service_state, authentication con los compañeros. No aplicar sobre archivos con cambios ajenos sin revisar.
+2) Descomprimir ZIP fuera del repositorio. Aplicar bloque3.patch con git apply --check primero; si pasa, git apply. También se incluyen archivos completos en archivos/ para revisión manual. No copiar toda la carpeta lib ni rules desde un ZIP antiguo.
+3) flutter pub get
+   dart format lib/models/employee.dart lib/screens/administrador/admin_employee_form_screen.dart lib/screens/login_screen.dart lib/services/employee_credentials_api.dart lib/services/pharma/authentication.dart lib/services/pharma/service_state.dart test/employee_model_test.dart
+   flutter analyze
+   flutter test
+   node --test functions/test/employee_credentials.unit.cjs
+4) Emuladores exclusivamente demo. Antes de ejecutar, confirmar que no se esté usando cuenta de servicio ni exportación real. Terminal 1, raíz: usar firebase.emulator.json existente (no venía incluido en el ZIP) si define Firestore 8080 y Auth 9099. Alternativamente usar firebase.bloque3-test.json incluido:
+   firebase.cmd emulators:start --only firestore,auth --config firebase.bloque3-test.json --project demo-pharmalab
+   Terminal 2, raíz:
+   cd functions
+   npm.cmd ci
+   $env:FIRESTORE_EMULATOR_HOST='127.0.0.1:8080'
+   $env:FIREBASE_AUTH_EMULATOR_HOST='127.0.0.1:9099'
+   Remove-Item Env:GOOGLE_APPLICATION_CREDENTIALS -ErrorAction SilentlyContinue
+   node --test --test-concurrency=1 test/employee_credentials.integration.cjs
+   node --test --test-concurrency=1 test/employees.rules.cjs
+   $env:PHARMALAB_EMPLOYEE_RULES='render'
+   node --test --test-concurrency=1 test/employees.rules.cjs
+   Remove-Item Env:PHARMALAB_EMPLOYEE_RULES
+   node --test --test-concurrency=1 test/http.test.js
+   # Volver a ejecutar también las suites de inventario, farmacias y logística de docs/colaboracion/PRUEBAS.md y guía Bloque 2.
+   Remove-Item Env:FIRESTORE_EMULATOR_HOST
+   Remove-Item Env:FIREBASE_AUTH_EMULATOR_HOST
+5) No continuar si falla cualquiera. Revisar con Codex o responsable. Validar permisos, ausencia de claves en auditoría, bloqueo ante errores y recuperación sin comprometer administradores. Las reglas usan lecturas de perfil y deben probarse con las transacciones preexistentes para comprobar límites de acceso.
+
+DESPLIEGUE — SOLO TRAS VALIDACIONES Y AUTORIZACIÓN
+Revisar cambios con el integrador; Render debe desplegar la rama/commit que contiene employee_credentials.js y http_app.js (Render puede estar configurado para auto desplegar main). No reemplazar main ni desplegar una rama no revisada. Verificar health y permisos de Firebase Admin SDK para updateUser/revokeRefreshTokens sin exponer la cuenta de servicio. Coordinar ventana con el equipo: cambiar servidor, reglas Render y app conjuntamente. Las altas nuevas con temporal no funcionan en aplicaciones antiguas; los perfiles anteriores se conservan. No publicar la variante Spark sobre Render. No se requieren índices nuevos ni modificaciones a orders.js. El comando de reglas habitual solo se usa tras autorización:
+   firebase.cmd deploy --only firestore:rules --config firebase.render.json --project proyecto-pharmalab
+   flutter run -t lib/main.dart --dart-define=PHARMALAB_API_URL=https://pharmlab-api.onrender.com
+El API de credenciales utiliza HTTPS en producción; en main_emulator usa el host explícito de emulador y puerto 3000 si se inicia el servidor Node de pruebas (no usar HTTP con datos reales).
+
+PRUEBA FÍSICA AUTORIZADA
+Cuenta vendedor/repartidor exclusiva de pruebas, nunca único administrador. Inicia sesión admin de nuevo (el endpoint requiere autenticación de últimos 5 minutos); Editar empleado > Restablecer contraseña; escribe motivo y confirma; entrega temporal por medio seguro. Contraseña anterior rechazada. Con temporal, cambio obligatorio; cancelar no abre shell. Introducir nueva y repetir, cerrar sesión e ingresar con la nueva; temporal rechazada. En dos teléfonos verificar que una sesión anterior no puede aprobar pedidos ni registrar entregas; datos en caché pueden seguir visibles, no son nuevos accesos remotos. Revisar usuarios/{uid}/historial_credenciales y comprobar que no aparecen contraseñas. Probar también alta nueva y cambio obligatorio, otros roles, rechazo de administrador como objetivo, fallos de red y estado intermedio. No enviar capturas con contraseñas o tokens.
+
+PENDIENTES ANTES DE CERRAR BLOQUE 3
+Pruebas Flutter y emuladores, regresión de Bloques 1 y 2, despliegues autorizados y prueba física. Verificar el mecanismo operativo de recuperación de administradores con responsable Firebase; no declarar cierre completo sin ello. No se incluyen funcionalidades ajenas como offline/FCM/PDF/CSV ni cambios de diseño global.

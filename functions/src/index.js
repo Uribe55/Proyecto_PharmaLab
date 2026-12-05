@@ -22,8 +22,8 @@ exports.confirmOrder = onCall({region: "us-central1", maxInstances: 5}, (request
 exports.orderOperationResult = onCall({region: "us-central1", maxInstances: 5}, (request) =>
   operationResult(getFirestore(), emulatorOnly(request), request.data.operationId));
 exports.cancelOrder = onCall({region: "us-central1", maxInstances: 5}, (request) =>
-  cancelOrder(getFirestore(), emulatorOnly(request), request.data));
+  cancelOrder(getFirestore(), emulatorOnly(request), request.data, {token: request.auth.token}));
 exports.assignMultiOrder = onCall({region: "us-central1", maxInstances: 5}, (request) =>
-  assignOrder(getFirestore(), emulatorOnly(request), request.data));
+  assignOrder(getFirestore(), emulatorOnly(request), request.data, {token: request.auth.token}));
 exports.transitionMultiDelivery = onCall({region: "us-central1", maxInstances: 5}, (request) =>
-  transitionDelivery(getFirestore(), emulatorOnly(request), request.data));
+  transitionDelivery(getFirestore(), emulatorOnly(request), request.data, {token: request.auth.token}));

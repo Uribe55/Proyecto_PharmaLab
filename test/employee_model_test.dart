@@ -130,6 +130,7 @@ void main() {
       expect(user['correo'], 'carlos@pharma.com');
       expect(user['rol'], 'repartidor');
       expect(user['empleado_id'], 'EMP004');
+      expect(user['credencial_estado'], 'temporal');
     });
   });
 }

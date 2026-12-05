@@ -9,7 +9,16 @@ service cloud.firestore {
     // ============================================
 
     function signedIn() {
-      return request.auth != null;
+      return request.auth != null && (
+        !exists(/databases/$(database)/documents/usuarios/$(request.auth.uid))
+        || credentialAllowed(get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data)
+      );
+    }
+
+    function credentialAllowed(data) {
+      return data.get('credencial_estado', 'normal') == 'normal'
+        && (data.get('credencial_desde', 0) == 0
+          || request.auth.token.get('auth_time', 0) >= data.get('credencial_desde', 0));
     }
 
     function activeRole(role) {
@@ -145,7 +154,7 @@ service cloud.firestore {
         && validCommercialChange(request.resource.data.ultimo_cambio_comercial.farmacia_id, uid);
 
       allow get: if (
-        signedIn() && request.auth.uid == uid
+        request.auth != null && request.auth.uid == uid
       ) || activeRole('administrador');
 
       allow list: if activeRole('administrador');
@@ -168,6 +177,7 @@ service cloud.firestore {
         && resource.data.get('rol', '') != 'cliente'
         && employeeProfileConsistent(uid)
         && request.auth.uid != uid
+        && (resource.data.get('rol', '') != 'administrador' || request.resource.data.estado == true)
         && request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly([
             'nombre', 'telefono', 'direccion', 'correo',
@@ -240,17 +250,18 @@ service cloud.firestore {
         && request.auth.uid != uid
         && request.resource.data.keys().hasOnly([
           'nombre', 'correo', 'telefono', 'rol', 'estado',
-          'fecha_registro', 'empleado_id'
+          'fecha_registro', 'empleado_id', 'credencial_estado'
         ])
         && request.resource.data.keys().hasAll([
           'nombre', 'correo', 'telefono', 'rol', 'estado',
-          'fecha_registro', 'empleado_id'
+          'fecha_registro', 'empleado_id', 'credencial_estado'
         ])
         && request.resource.data.nombre is string
         && request.resource.data.nombre.size() > 0
         && request.resource.data.correo is string
         && request.resource.data.correo.size() > 0
         && request.resource.data.telefono is string
+        && request.resource.data.credencial_estado == 'temporal'
         && request.resource.data.rol in ['vendedor', 'repartidor', 'administrador']
         && request.resource.data.estado is bool
         && request.resource.data.fecha_registro == request.time
@@ -262,6 +273,11 @@ service cloud.firestore {
         ).data.usuario_id == uid;
 
       allow update, delete: if false;
+
+      match /historial_credenciales/{eventoId} {
+        allow get, list: if activeAdmin();
+        allow write: if false;
+      }
 
       match /operaciones_pedido/{operacionId} {
         allow get: if activeClient()
@@ -538,7 +554,7 @@ service cloud.firestore {
         : (id == resource.data.get('empleado_id', id)
           && getAfter(/databases/$(database)/documents/empleado/$(id)).data.usuario_id == uid
           && getAfter(/databases/$(database)/documents/empleado/$(id)).data.estado == data.estado
-          && data.rol == (getAfter(/databases/$(database)/documents/empleado/$(id)).data.cargo == 'Vendedor' ? 'vendedor' : 'repartidor'));
+          && data.rol == (getAfter(/databases/$(database)/documents/empleado/$(id)).data.cargo == 'Vendedor' ? 'vendedor' : (getAfter(/databases/$(database)/documents/empleado/$(id)).data.cargo == 'Administrador' ? 'administrador' : 'repartidor')));
     }
 
     match /empleado/{empleadoId} {

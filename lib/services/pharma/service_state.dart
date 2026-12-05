@@ -13,6 +13,8 @@ abstract class _PharmaServiceState extends ChangeNotifier {
   AppUser? _currentUser;
   PharmacyProfile? _currentPharmacy;
   String? _uid;
+  bool _passwordChangeRequired = false;
+  bool get passwordChangeRequired => _passwordChangeRequired;
   String? _pharmacyId;
   Future<void>? _pendingLogout;
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>?
@@ -70,6 +72,7 @@ abstract class _PharmaServiceState extends ChangeNotifier {
     _commercialGeneration++;
     unawaited(_commercialSubscription?.cancel());
     _commercialSubscription = null;
+    _passwordChangeRequired = false;
     _currentUser = null;
     _currentPharmacy = null;
     _uid = null;

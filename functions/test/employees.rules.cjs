@@ -162,6 +162,7 @@ function userDocument(overrides = {}) {
     estado: true,
     fecha_registro: serverTimestamp(),
     empleado_id: 'EMP004',
+    credencial_estado: 'temporal',
     ...overrides,
   };
 }
@@ -441,4 +442,31 @@ test('cada empleado lee y actualiza únicamente su propio teléfono', async () =
   await assertFails(updateDoc(doc(db('client'), 'empleado/EMP002'), { telefono: '1' }));
   await assertFails(updateDoc(doc(db('driver'), 'empleado/EMP002'), { cargo: 'Vendedor' }));
   await assertFails(updateDoc(doc(db('driver'), 'empleado/EMP002'), { estado: false }));
+});
+
+test('credencial temporal: solo perfil propio, sin catálogo ni cambios de seguridad', async () => {
+  await env.withSecurityRulesDisabled(async context => {
+    const root = context.firestore();
+    await updateDoc(doc(root, 'usuarios/seller'), {credencial_estado: 'temporal'});
+    await setDoc(doc(root, 'categorias/TEST'), {nombre: 'Prueba', estado: true});
+  });
+  const seller = db('seller');
+  await assertSucceeds(getDoc(doc(seller, 'usuarios/seller')));
+  await assertFails(getDoc(doc(seller, 'categorias/TEST')));
+  await assertFails(updateDoc(doc(seller, 'usuarios/seller'), {credencial_estado: 'normal'}));
+  await assertFails(updateDoc(doc(seller, 'empleado/EMP001'), {telefono:'123'}));
+  await assertFails(setDoc(doc(seller, 'usuarios/seller/historial_credenciales/falso'), {resultado:'completado'}));
+});
+
+test('sesión vieja no recupera permisos después del cambio; nueva sesión sí', async () => {
+  await env.withSecurityRulesDisabled(async context => {
+    const root = context.firestore();
+    await updateDoc(doc(root, 'usuarios/seller'), {credencial_estado: 'normal', credencial_desde: 1000});
+    await setDoc(doc(root, 'categorias/TEST'), {nombre: 'Prueba', estado: true});
+  });
+  const old = env.authenticatedContext('seller', {auth_time:999}).firestore();
+  const fresh = env.authenticatedContext('seller', {auth_time:1001}).firestore();
+  await assertFails(getDoc(doc(old, 'categorias/TEST')));
+  await assertSucceeds(getDoc(doc(fresh, 'categorias/TEST')));
+  await assertFails(updateDoc(doc(fresh, 'usuarios/seller'), {credencial_desde:0}));
 });
