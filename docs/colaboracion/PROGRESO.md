@@ -1,5 +1,44 @@
 # Progreso vigente al 04/12/2026
 
+## Integración final de diseño — estado vigente 05/12/2026
+
+Esta sección sustituye el alcance del cierre anterior. Usuario autoriza integrar
+diseño y realizar respaldos/commits locales; siguen prohibidos push, despliegues
+y modificaciones de Firebase real. `origin/feature/diseno-ui` disponible y
+verificada en `b8c6901` (83 archivos). Estabilidad `0425ab7` y funcionalidades
+`ba67786` ya son ancestros de main; no se repiten fusiones. Estado previo
+`23d783f`; correcciones locales preservadas en `87b74cd` y respaldo completo en
+`.firebase/integration-backup-20261205/` (patch, ZIP y bundles).
+
+Conflictos combinados: `app_header.dart` conserva diseño/avatares y campana FCM;
+`delivery_card.dart` conserva tarjetas/modal accesibles y estados pendientes,
+reintentos/conflictos offline. CSV remoto corrige doble conversión de fechas ya
+normalizadas a Bolivia y exige administrador activo. No cambia consultas,
+servicios de datos, backend, reglas, índices, dependencias ni firma. Empleados
+con contraseña asignada y credencial normal; recuperación y cambio obligatorio
+siguen POSPUESTOS. Banner técnico no conectado; DEBUG desactivado.
+
+Primer intento integrado: analyze limpio; 375 Flutter aprobadas y 3 fallidas
+por entorno de plataforma de dos pruebas CSV y selector ambiguo de Badge del
+carrito tras conservar FCM. Se corrigieron sin eliminar pruebas ni aserciones.
+Siguiente analyze detectó dos imports redundantes en esas pruebas, retirados.
+Validación definitiva `Validate-Delivery.ps1 -Full`: salida 0, analyze limpio;
+**378 Flutter + 249 backend/reglas = 627 aprobadas, 0 fallidas**. Skipped del
+runner: 0; **1 callable excluido** por necesitar Functions fuera del alcance
+HTTP Render. Reintentos no sumados. CSV, presentación cuatro roles, matriz
+320–430 px/texto hasta 2×, empleados, FEFO, cancelaciones, offline, FCM y PDF
+incluidos. `npm audit --omit=dev`: 0 vulnerabilidades. 23 SVG XML válidos y 13
+fotos PNG comprobadas. Nuevo APK integrado generado con salida 0 en 478,4 s:
+`build/app/outputs/flutter-apk/app-release.apk`, 83.911.951 bytes, firma debug
+existente válida, sin nuevas claves. SHA-256:
+`551FC6782B8FC7026824026EA97A3882BCD827FB58B8C91B059478419C0A6D18`.
+41 assets del APK comparados por hash sin diferencias; URL Render y proyecto
+Firebase presentes en las tres ABI; icono/splash y canal nativo CSV incluidos.
+Pendiente prueba física de este APK y correspondencia remota; sin push ni
+despliegues. Los 532 casos y APK descritos debajo son antecedentes previos a
+diseño. Detalle y límites en
+`../CIERRE_FINAL_PHARMALAB.md`.
+
 ## Estado vigente de entrega — 05/12/2026
 
 Esta sección y `../CIERRE_FINAL_PHARMALAB.md` prevalecen sobre los antecedentes

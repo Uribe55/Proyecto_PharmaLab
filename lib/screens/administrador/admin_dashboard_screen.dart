@@ -15,6 +15,8 @@ import '../../widgets/dashboard/dashboard_layout.dart';
 import '../../widgets/dashboard/dashboard_lists.dart';
 import '../../widgets/dashboard/dashboard_order_detail.dart';
 import '../../widgets/dashboard/dashboard_period_selector.dart';
+import '../../widgets/dashboard/demo_order_export_button.dart';
+import '../../widgets/dashboard/real_orders_csv_export_button.dart';
 import '../../widgets/empty_state.dart';
 import 'admin_inventory_screen.dart';
 import 'admin_orders_screen.dart';
@@ -202,25 +204,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                           const SizedBox(height: 4),
                           const Text(
                             'Todo PharmaLab, a la vista.',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 21,
-                              height: 1.15,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: -0.3,
-                              color: AppColors.ink,
-                            ),
+                            style: AppText.h2,
                           ),
                           const SizedBox(height: 3),
                           const Text(
                             'Pedidos, entregas e inventario para decidir con datos.',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: AppColors.muted,
-                            ),
+                            style: AppText.meta,
                           ),
                           const SizedBox(height: 10),
 
@@ -240,6 +229,19 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                             onSelected: _vm.setPeriod,
                             onPickRange: () => _pickCustomRange(_vm.range),
                           ),
+                          if (_tab == AdminDashboardTab.ventas) ...[
+                            DemoOrderExportButton(
+                              orders: _vm.orders,
+                              period: _vm.range,
+                              origin: _vm.origin,
+                            ),
+                            RealOrdersCsvExportButton(
+                              orders: _vm.orders,
+                              period: _vm.range,
+                              origin: _vm.origin,
+                              loading: _vm.loadingOrders,
+                            ),
+                          ],
 
                           const SizedBox(height: 6),
                         ],

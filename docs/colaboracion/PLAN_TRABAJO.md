@@ -1,5 +1,18 @@
 # Plan colaborativo
 
+## Integración final de diseño autorizada — 05/12/2026
+
+Integrador/estabilidad: incorporar `origin/feature/diseno-ui` (`b8c6901`) sobre
+main preservado. Usuario autoriza respaldo y commits locales necesarios, sin
+push ni despliegues. Prioridad visual al diseño; datos, seguridad, empleados,
+offline, FCM y PDF conservan el contrato vigente. Resolución combinada de
+encabezados (avatar/diseño + campana FCM) y entregas (diseño + estado pendiente y
+conflicto). CSV administrativo reutiliza pedidos ya autorizados del dashboard,
+sin consultas/escrituras adicionales; respeta fechas ya normalizadas a Bolivia
+y se limita al administrador activo. No reintroducir banner técnico ni
+recuperación/cambio obligatorio de empleados. Validar integración completa y
+reconstruir APK antes de certificar la entrega.
+
 ## Cierre autorizado de estabilidad — 05/12/2026
 
 Integrante 1: auditoría final solicitada por el usuario, sin ampliar funciones ni

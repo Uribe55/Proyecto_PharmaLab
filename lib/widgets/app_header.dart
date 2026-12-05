@@ -14,6 +14,7 @@ class AppTabHeader extends StatelessWidget {
     this.leading,
     this.actions,
     this.showLogo = false,
+    this.avatar,
   });
 
   final String title;
@@ -21,12 +22,13 @@ class AppTabHeader extends StatelessWidget {
   final Widget? leading;
   final List<Widget>? actions;
   final bool showLogo;
+  final Widget? avatar;
 
   @override
   Widget build(BuildContext context) {
     if (showLogo) {
       return Padding(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -40,12 +42,12 @@ class AppTabHeader extends StatelessWidget {
                 ),
                 const SizedBox(width: 12),
                 if (showAvatar) const NotificationBell(),
-                if (showAvatar) const UserAvatar(),
+                if (showAvatar) avatar ?? const UserAvatar(),
                 ...?actions,
               ],
             ),
-            const SizedBox(height: 8),
-            Text(title, style: AppText.h2),
+            const SizedBox(height: 4),
+            Semantics(header: true, child: Text(title, style: AppText.h2)),
           ],
         ),
       );
@@ -55,22 +57,19 @@ class AppTabHeader extends StatelessWidget {
       child: Row(
         children: [
           SizedBox(
-            width: 40,
+            width: 48,
             child: leading != null
                 ? Align(alignment: Alignment.centerLeft, child: leading)
                 : null,
           ),
           Expanded(
             child: Center(
-              child: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -0.2,
-                  color: AppColors.ink,
+              child: Semantics(
+                header: true,
+                child: Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: AppText.h3,
                 ),
               ),
             ),
@@ -82,9 +81,9 @@ class AppTabHeader extends StatelessWidget {
             SizedBox(
               width: 48,
               child: showAvatar
-                  ? const Align(
+                  ? Align(
                       alignment: Alignment.centerRight,
-                      child: UserAvatar(size: 34),
+                      child: avatar ?? const UserAvatar(size: 34),
                     )
                   : null,
             ),
@@ -101,11 +100,13 @@ class AppPageAppBar extends StatelessWidget implements PreferredSizeWidget {
     required this.title,
     this.showAvatar = false,
     this.actions,
+    this.avatar,
   });
 
   final String title;
   final bool showAvatar;
   final List<Widget>? actions;
+  final Widget? avatar;
 
   @override
   Size get preferredSize => const Size.fromHeight(56);
@@ -118,9 +119,9 @@ class AppPageAppBar extends StatelessWidget implements PreferredSizeWidget {
         if (actions != null)
           ...actions!
         else if (showAvatar)
-          const Padding(
-            padding: EdgeInsets.only(right: 16),
-            child: Center(child: UserAvatar(size: 34)),
+          Padding(
+            padding: const EdgeInsets.only(right: 16),
+            child: Center(child: avatar ?? const UserAvatar(size: 34)),
           ),
       ],
       bottom: const PreferredSize(

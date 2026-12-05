@@ -156,6 +156,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           AppTextField(
                             label: 'Nombre comercial',
                             hint: 'Nombre comercial',
+                            isRequired: true,
                             controller: _commercialNameController,
                             textCapitalization: TextCapitalization.words,
                             textInputAction: TextInputAction.next,
@@ -167,6 +168,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           AppTextField(
                             label: 'NIT',
                             hint: 'NIT',
+                            isRequired: true,
                             controller: _nitController,
                             keyboardType: TextInputType.number,
                             textInputAction: TextInputAction.next,
@@ -183,6 +185,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           AppTextField(
                             label: 'Nombre del responsable',
                             hint: 'Nombre del responsable',
+                            isRequired: true,
                             controller: _responsibleController,
                             textCapitalization: TextCapitalization.words,
                             textInputAction: TextInputAction.next,
@@ -194,6 +197,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           AppTextField(
                             label: 'Teléfono',
                             hint: 'Teléfono',
+                            isRequired: true,
                             controller: _phoneController,
                             keyboardType: TextInputType.phone,
                             textInputAction: TextInputAction.next,
@@ -211,6 +215,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           AppTextField(
                             label: 'Dirección de entrega',
                             hint: 'Dirección de entrega',
+                            isRequired: true,
                             controller: _addressController,
                             textCapitalization: TextCapitalization.sentences,
                             textInputAction: TextInputAction.next,
@@ -222,6 +227,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           AppTextField(
                             label: 'Correo electrónico',
                             hint: 'nombre@laboratorio.bo',
+                            isRequired: true,
                             controller: _emailController,
                             keyboardType: TextInputType.emailAddress,
                             textInputAction: TextInputAction.next,
@@ -244,6 +250,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           AppTextField(
                             label: 'Contraseña',
                             hint: 'Mínimo 6 caracteres',
+                            isRequired: true,
                             controller: _passwordController,
                             obscureText: _obscurePassword,
                             textInputAction: TextInputAction.done,

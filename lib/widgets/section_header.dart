@@ -18,53 +18,18 @@ class SectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    return Wrap(
+      spacing: 12,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        Flexible(
-          child: Text(
-            title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppText.h3,
-          ),
-        ),
-        const Spacer(),
-        if (caption != null)
-          Flexible(
-            child: Text(
-              caption!,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.right,
-              style: AppText.meta,
-            ),
-          ),
+        Semantics(header: true, child: Text(title, style: AppText.h3)),
+        if (caption != null) Text(caption!, style: AppText.meta),
         if (trailingLabel != null)
-          InkWell(
-            onTap: onTrailingTap,
-            borderRadius: BorderRadius.circular(8),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    trailingLabel!,
-                    style: const TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.primary,
-                    ),
-                  ),
-                  const SizedBox(width: 2),
-                  const Icon(
-                    Icons.chevron_right_rounded,
-                    size: 16,
-                    color: AppColors.primary,
-                  ),
-                ],
-              ),
-            ),
+          TextButton(
+            onPressed: onTrailingTap,
+            style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+            child: Text(trailingLabel!),
           ),
       ],
     );

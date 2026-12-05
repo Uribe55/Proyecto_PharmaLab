@@ -238,6 +238,7 @@ class _AdminEmployeeFormScreenState extends State<AdminEmployeeFormScreen> {
             AppTextField(
               label: 'Nombre',
               hint: 'Ej. Carlos',
+              isRequired: true,
               controller: _nombreController,
               textCapitalization: TextCapitalization.words,
               textInputAction: TextInputAction.next,
@@ -252,6 +253,7 @@ class _AdminEmployeeFormScreenState extends State<AdminEmployeeFormScreen> {
             AppTextField(
               label: 'Apellido',
               hint: 'Ej. Mendoza',
+              isRequired: true,
               controller: _apellidoController,
               textCapitalization: TextCapitalization.words,
               textInputAction: TextInputAction.next,
@@ -297,6 +299,7 @@ class _AdminEmployeeFormScreenState extends State<AdminEmployeeFormScreen> {
             AppTextField(
               label: 'Teléfono',
               hint: '+591 700-00000',
+              isRequired: true,
               controller: _telefonoController,
               keyboardType: TextInputType.phone,
               textInputAction: widget.isEditing
@@ -314,6 +317,7 @@ class _AdminEmployeeFormScreenState extends State<AdminEmployeeFormScreen> {
               AppTextField(
                 label: 'Contraseña asignada',
                 hint: 'Mínimo 6 caracteres',
+                isRequired: true,
                 controller: _passwordController,
                 obscureText: _obscurePassword,
                 textInputAction: TextInputAction.done,

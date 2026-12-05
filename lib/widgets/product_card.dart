@@ -1,10 +1,67 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
+import '../models/product.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
-import '../models/product.dart';
 import 'availability_chip.dart';
 import 'product_image.dart';
+
+/// Construye filas bajo demanda y deja que las tarjetas determinen su altura.
+class SliverProductGrid extends StatelessWidget {
+  const SliverProductGrid({
+    super.key,
+    required this.itemCount,
+    required this.itemBuilder,
+  });
+
+  final int itemCount;
+  final Widget Function(BuildContext, int) itemBuilder;
+
+  @override
+  Widget build(BuildContext context) {
+    return SliverLayoutBuilder(
+      builder: (context, constraints) {
+        const spacing = 12.0;
+        final minimumWidth = MediaQuery.textScalerOf(context).scale(16) * 10;
+        final columns =
+            ((constraints.crossAxisExtent + spacing) / (minimumWidth + spacing))
+                .floor()
+                .clamp(1, constraints.crossAxisExtent >= 680 ? 3 : 2);
+        final cardWidth =
+            (constraints.crossAxisExtent - spacing * (columns - 1)) / columns;
+
+        // Las filas se construyen bajo demanda. Cada una iguala la altura
+        // de sus tarjetas sin recortar nombres o presentaciones largas.
+        return SliverList.builder(
+          itemCount: (itemCount + columns - 1) ~/ columns,
+          itemBuilder: (context, row) {
+            final start = row * columns;
+            final end = math.min(start + columns, itemCount);
+            return Padding(
+              padding: EdgeInsets.only(bottom: end < itemCount ? spacing : 0),
+              child: IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var index = start; index < end; index++) ...[
+                      if (index > start) const SizedBox(width: spacing),
+                      SizedBox(
+                        width: cardWidth,
+                        child: itemBuilder(context, index),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+}
 
 class ProductCard extends StatelessWidget {
   const ProductCard({
@@ -24,144 +81,84 @@ class ProductCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final actionLabel = inCart ? 'Ver carrito' : 'Añadir al carrito';
+    final action = inCart
+        ? onViewCart
+        : product.isAvailable
+        ? onAdd
+        : null;
+
     return Material(
       color: AppColors.surface,
-      borderRadius: BorderRadius.circular(16),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppColors.border),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Stack(
-                children: [
-                  ProductImage(product: product),
-                  Positioned(
-                    top: 6,
-                    left: 6,
-                    child: AvailabilityChip(product: product),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Text(
-                product.brand.toUpperCase(),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 8.5,
-                  height: 1.1,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.8,
-                  color: AppColors.muted,
-                ),
-              ),
-              const SizedBox(height: 3),
-              Text(
-                product.name,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 12.5,
-                  height: 1.22,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.ink,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                product.presentation,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 10,
-                  height: 1.2,
-                  color: AppColors.muted,
-                ),
-              ),
-              const Spacer(),
-              Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          formatBs(product.price),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 14,
-                            height: 1,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -0.2,
-                            color: AppColors.ink,
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text('por ${product.saleUnit}', style: AppText.meta),
-                      ],
-                    ),
-                  ),
-                  _AddButton(
-                    enabled: inCart
-                        ? onViewCart != null
-                        : product.isAvailable && onAdd != null,
-                    inCart: inCart,
-                    onTap: inCart ? onViewCart : onAdd,
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: AppColors.border),
       ),
-    );
-  }
-}
-
-class _AddButton extends StatelessWidget {
-  const _AddButton({required this.enabled, this.onTap, this.inCart = false});
-
-  final bool inCart;
-
-  final bool enabled;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: enabled ? AppColors.primary : AppColors.background,
-      borderRadius: BorderRadius.circular(9),
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: enabled ? onTap : null,
-        child: SizedBox(
-          width: inCart ? 76 : 32,
-          height: 32,
-          child: inCart
-              ? const Center(
-                  child: Text(
-                    'Ver carrito',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
+      child: Column(
+        // El botón queda alineado al borde inferior de la fila.
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            button: true,
+            label: 'Ver detalles de ${product.name}',
+            child: InkWell(
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ProductImage(product: product, height: 112),
+                    const SizedBox(height: 8),
+                    AvailabilityChip(product: product),
+                    const SizedBox(height: 8),
+                    if (product.brand.trim().isNotEmpty)
+                      Text(product.brand, style: AppText.meta),
+                    ExcludeSemantics(
+                      child: Text(product.name, style: AppText.h3),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(product.presentation, style: AppText.muted),
+                    const SizedBox(height: 6),
+                    Text(formatBs(product.price), style: AppText.price),
+                    Text('por ${product.saleUnit}', style: AppText.meta),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            child: MergeSemantics(
+              child: Semantics(
+                label: '$actionLabel: ${product.name}',
+                child: FilledButton(
+                  onPressed: action,
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: Colors.white,
+                    disabledBackgroundColor: AppColors.background,
+                    disabledForegroundColor: AppColors.muted,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
                     ),
                   ),
-                )
-              : Icon(
-                  Icons.add_rounded,
-                  size: 20,
-                  color: enabled ? Colors.white : AppColors.muted,
+                  child: inCart
+                      ? const ExcludeSemantics(
+                          child: Text(
+                            'Ver carrito',
+                            textAlign: TextAlign.center,
+                          ),
+                        )
+                      : const Icon(Icons.add_rounded),
                 ),
-        ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

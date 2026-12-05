@@ -261,14 +261,15 @@ void main() {
     await tester.pumpAndSettle();
     local.add(product('local'));
     await tester.pumpAndSettle();
-    final badge = tester.widgetList<Badge>(find.byType(Badge)).first;
+    final cartBadges = find.descendant(
+      of: find.widgetWithText(NavigationDestination, 'Carrito'),
+      matching: find.byType(Badge),
+    );
+    final badge = tester.widgetList<Badge>(cartBadges).first;
     expect(badge.isLabelVisible, isTrue);
     expect((badge.label! as Text).data, '1');
     local.clear();
     await tester.pumpAndSettle();
-    expect(
-      tester.widgetList<Badge>(find.byType(Badge)).first.isLabelVisible,
-      isFalse,
-    );
+    expect(tester.widgetList<Badge>(cartBadges).first.isLabelVisible, isFalse);
   });
 }

@@ -209,19 +209,12 @@ class _OrderCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Expanded(
-                    child: Text(
-                      order.number,
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.1,
-                        color: AppColors.ink,
-                      ),
-                    ),
-                  ),
+                  Text(order.number, style: AppText.h3),
                   StatusChip(status: order.status, compact: true),
                 ],
               ),
@@ -246,25 +239,22 @@ class _OrderCard extends StatelessWidget {
               const SizedBox(height: 12),
               const Divider(),
               const SizedBox(height: 10),
-              Row(
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Expanded(
-                    child: Text(
-                      order.items.isEmpty
-                          ? 'Productos: ver detalle'
-                          : '${order.items.map((line) => line.productId).toSet().length} productos diferentes',
-                      style: AppText.meta.copyWith(fontSize: 10.5),
-                    ),
+                  Text(
+                    order.items.isEmpty
+                        ? 'Productos: ver detalle'
+                        : '${order.items.map((line) => line.productId).toSet().length} productos diferentes',
+                    style: AppText.meta,
                   ),
                   Text(
-                    formatBs(order.total),
-                    style: AppText.h3.copyWith(fontSize: 13),
-                  ),
-                  const SizedBox(width: 4),
-                  const Icon(
-                    Icons.chevron_right_rounded,
-                    size: 16,
-                    color: AppColors.muted,
+                    order.recordedTotal != null || order.items.isNotEmpty
+                        ? formatBs(order.total)
+                        : 'Importe no disponible',
+                    style: AppText.price,
                   ),
                 ],
               ),

@@ -4,6 +4,7 @@ import '../../services/pharma_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_header.dart';
 import '../../widgets/order_lifecycle_panel.dart';
+import '../../widgets/empty_state.dart';
 
 class OrderOperationsScreen extends StatelessWidget {
   const OrderOperationsScreen({super.key});
@@ -21,14 +22,19 @@ class OrderOperationsScreen extends StatelessWidget {
               '${service.orders.where((o) => o.pendingCancellation != null).length} solicitudes pendientes · ${service.orders.fold(0, (sum, o) => sum + o.incidents.length)} incidencias',
               style: AppText.label,
             ),
-            if (service.usesFirebase)
-              const Text(
-                'Operaciones reales todavía no integradas. Los pedidos de demostración viven en memoria.',
-                style: AppText.muted,
-              ),
             if (service.orders.isEmpty)
+              EmptyState(
+                icon: Icons.rule_outlined,
+                title: service.usesFirebase
+                    ? 'Consulta de operaciones no disponible'
+                    : 'Sin pedidos para revisar',
+                description: service.usesFirebase
+                    ? 'Esta vista aún no consulta cancelaciones e incidencias de pedidos reales.'
+                    : 'Las solicitudes e incidencias aparecerán junto a sus pedidos de demostración.',
+              ),
+            if (service.usesFirebase && service.orders.isNotEmpty)
               const Text(
-                'Sin pedidos disponibles para esta cuenta.',
+                'Esta vista muestra pedidos de demostración.',
                 style: AppText.muted,
               ),
             for (final order in service.orders)

@@ -45,11 +45,22 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Productos destacados'), findsOneWidget);
-    expect(find.byType(ProductCard), findsWidgets);
 
-    final productTitle = find.text('Glucosa oxidasa (reactivo)').first;
-    await tester.ensureVisible(productTitle);
+    final productTitle = find.text('Glucosa oxidasa (reactivo)');
+    await tester.scrollUntilVisible(
+      productTitle,
+      180,
+      scrollable: find
+          .byWidgetPredicate(
+            (widget) =>
+                widget is Scrollable &&
+                widget.axisDirection == AxisDirection.down,
+          )
+          .first,
+    );
     await tester.pumpAndSettle();
+    expect(find.byType(ProductCard), findsWidgets);
+    expect(productTitle.hitTestable(), findsOneWidget);
     await tester.tap(productTitle);
     await tester.pumpAndSettle();
     expect(find.text('Detalle de producto'), findsOneWidget);

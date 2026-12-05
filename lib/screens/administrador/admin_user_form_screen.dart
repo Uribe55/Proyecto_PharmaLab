@@ -237,6 +237,7 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
             AppTextField(
               label: _isClient ? 'Responsable' : 'Nombre completo',
               hint: 'Ej. Ana Vargas',
+              isRequired: true,
               controller: _nameController,
               textCapitalization: TextCapitalization.words,
               textInputAction: TextInputAction.next,
@@ -254,6 +255,7 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
             AppTextField(
               label: 'Teléfono',
               hint: '+591 700-00000',
+              isRequired: true,
               controller: _phoneController,
               keyboardType: TextInputType.phone,
               textInputAction: widget.isEditing
@@ -271,6 +273,7 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
               AppTextField(
                 label: 'Contraseña inicial',
                 hint: 'Mínimo 6 caracteres',
+                isRequired: true,
                 controller: _passwordController,
                 obscureText: _obscurePassword,
                 textInputAction: TextInputAction.done,

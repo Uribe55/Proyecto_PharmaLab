@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import '../models/product.dart';
 import '../theme/app_theme.dart';
@@ -20,6 +21,12 @@ class CategoryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final tint = categoryTint(category);
     final image = categoryImageAsset(labelOverride ?? category.label);
+    final illustration = switch (category) {
+      ProductCategory.reactivosQuimicaSanguinea => 'reactivo',
+      ProductCategory.reactivosInmunologia => 'inmunologia',
+      ProductCategory.equiposLaboratorio => 'microscopio',
+      ProductCategory.insumosClinicos => 'insumos',
+    };
 
     return Material(
       color: AppColors.surface,
@@ -40,12 +47,23 @@ class CategoryCard extends StatelessWidget {
                 width: image == null ? 44 : 88,
                 height: 44,
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: categoryBackground(category),
                   borderRadius: BorderRadius.circular(13),
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: image == null
-                    ? Icon(categoryIcon(category), size: 23, color: tint)
+                    ? Padding(
+                        padding: const EdgeInsets.all(6),
+                        child: SvgPicture.asset(
+                          'assets/images/products/$illustration.svg',
+                          excludeFromSemantics: true,
+                          errorBuilder: (_, _, _) => Icon(
+                            categoryIcon(category),
+                            size: 23,
+                            color: tint,
+                          ),
+                        ),
+                      )
                     : Image.asset(
                         image,
                         cacheWidth: 264,
@@ -57,7 +75,7 @@ class CategoryCard extends StatelessWidget {
               Text(
                 labelOverride ?? category.label,
                 textAlign: TextAlign.center,
-                maxLines: 1,
+                maxLines: 3,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   fontSize: 11,

@@ -164,7 +164,7 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen> {
                           padding: EdgeInsets.symmetric(vertical: 28),
                           child: Center(child: CircularProgressIndicator()),
                         )
-                      else if (orders.isEmpty)
+                      else if (orders.isEmpty && vm.ordersError == null)
                         Padding(
                           padding: const EdgeInsets.only(top: 24),
                           child: EmptyState(

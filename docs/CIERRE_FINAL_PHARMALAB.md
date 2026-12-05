@@ -1,5 +1,123 @@
 # Cierre final de PharmaLab — 05/12/2026
 
+## Integración final de diseño: estado vigente
+
+**Esta sección prevalece sobre el cierre previo documentado más abajo.**
+Usuario autoriza respaldos y commits locales para integrar diseño; no autoriza
+push, publicación de reglas, despliegues Render ni datos reales.
+
+Ramas y conservación:
+
+- Main previo: `23d783f`; estado local completo preservado en `87b74cd`.
+- Diseño: `origin/feature/diseno-ui`, `b8c6901`, 83 archivos; commit y pertenencia
+  comprobados después de `git fetch origin`.
+- Estabilidad `0425ab7` y funcionalidades `ba67786` ya estaban integradas en main;
+  comprobado por ascendencia, sin fusiones repetidas.
+- Respaldo local: `.firebase/integration-backup-20261205/working-tree.patch`,
+  `local-files.zip`, `history.bundle` y `snapshot.bundle`. Ramas locales de
+  respaldo del main previo y del cierre preservado; no hubo descartes.
+
+Dos conflictos Git resueltos combinando contratos:
+
+1. `lib/widgets/app_header.dart`: encabezados/avatares del diseño y campana FCM
+   de funcionalidades.
+2. `lib/widgets/delivery_card.dart`: resumen/modal, accesibilidad y estados del
+   diseño, conservando parámetro y visualización de pendientes, reintentos y
+   conflictos de sincronización, acciones y estados heredados.
+
+Conservado del diseñador: pantallas de cuatro roles, tarjetas, formularios,
+navegación, KPI, accesibilidad, fotos/SVG, Salbutamol, icono/splash Android/iOS,
+CSV y documentación. El componente de diagnóstico permanece desconectado:
+no se reintroduce franja técnica en main; DEBUG sigue desactivado.
+
+Conservado de estabilidad: Auth, empleados simplificados, farmacias/deuda,
+auditoría, correlativos, inventario, FEFO, cancelación/restitución, reglas Spark
+y Render, índice y backend. Del integrante de funcionalidades: SQLite, sesión,
+carrito, offline, cola/conflictos, FCM, PDF e historial. Diferencia contra el
+snapshot preservado vacía en servicios/datos/dominio, backend, reglas/índices,
+pubspec/lock, main y configuraciones Gradle de firma/rutas.
+
+Corrección funcional localizada: el CSV remoto reconvertía fechas que
+DashboardRepository ya normalizó a hora Bolivia. Se añadió una opción explícita
+de hora normalizada al serializador y una regresión que conserva las 12:00 sin
+desplazarlas. Demo conserva su conversión de instantes. Exportación real exige
+administrador activo, Firebase, origen Firestore, Android y carga finalizada;
+solo serializa pedidos ya leídos, sin consultas ni escrituras adicionales ni
+datos personales. CSV operativo, no instantánea contable.
+
+Correcciones de pruebas: dos CSV restauraban la plataforma simulada después
+de las invariantes de Flutter; ahora usan TargetPlatformVariant. La prueba del
+carrito elegía el primer Badge global (ahora campana); se acotó al destino
+Carrito. Se conservan todas las aserciones y casos. Primer intento: 375
+aprobadas, 3 fallidas. Dos imports redundantes detectados después se retiraron.
+Estos reintentos no se suman al total final.
+
+### Validación definitiva integrada
+
+`scripts/Validate-Delivery.ps1 -Full`: salida 0. Incluye `flutter pub get`,
+`flutter analyze` sin observaciones, suite Flutter completa y emuladores Auth/
+Firestore con proyectos demo-*. Resultado final sin sumar reintentos:
+
+| Fase | Aprobadas | Fallidas | Skipped del runner |
+| --- | ---: | ---: | ---: |
+| Flutter integrada (CSV, UI, empleados, pedidos, offline/FCM/PDF) | 378 | 0 | 0 |
+| Unidades backend | 21 | 0 | 0 |
+| Integración credenciales y HTTP Render local | 19 | 0 | 0 |
+| Reglas empleados Spark y checkout | 87 | 0 | 0 |
+| Reglas empleados Render | 29 | 0 | 0 |
+| Pedidos múltiples, FEFO, cancelación y restitución | 39 | 0 | 0 |
+| Reglas inventario, farmacias, historial y logística | 40 | 0 | 0 |
+| Reglas inventario/farmacias Render | 14 | 0 | 0 |
+| **Total final** | **627** | **0** | **0** |
+
+**Un callable adicional excluido por filtro** porque requiere Functions, no
+iniciado en este alcance HTTP Render. No se cuenta como skipped por Node.
+`npm audit --omit=dev`: salida 0, **0 vulnerabilidades**. SDK local: Flutter
+3.47.7/Dart 3.13.5 y Node 26.9.0; backend conserva Node 22 declarado.
+
+Matriz de UI de cuatro roles: anchos 320/360/390/430 y escalas 1/1,6/2,
+sin excepciones/overflow en los casos evaluados. Presentación sin banner técnico
+ni DEBUG aprobada; estados pendientes/conflictos conservados y probados.
+23 SVG XML válidos y 13 fotos PNG existentes; assets declarados por carpetas en
+pubspec, sin dependencias eliminadas. Icono/splash conservan manifest y recursos
+Android; la compilación/prueba iOS requiere macOS/Xcode.
+
+### APK definitivo integrado
+
+`scripts/Build-PharmaLab.ps1 -Demo`: salida 0, assembleRelease en 478,4 s.
+
+- `build/app/outputs/flutter-apk/app-release.apk`, **83.911.951 bytes (80,0 MiB)**.
+- Generado el 05/12/2026 a las 06:36:35, hora Bolivia.
+- SHA-256: `551FC6782B8FC7026824026EA97A3882BCD827FB58B8C91B059478419C0A6D18`.
+- Firma válida Android Debug existente, mismo certificado anterior; sin nuevas
+  claves. Versión 1.0.0 (1), paquete com.example.proyecto_final_movil,
+  minSdk 24, targetSdk 36. Release de demostración, no firma de distribución.
+- Render `https://pharmlab-api.onrender.com` y proyecto `proyecto-pharmalab`
+  verificados dentro de libapp.so en arm64-v8a, armeabi-v7a y x86_64; build
+  declara PHARMALAB_DEPLOYMENT=render sin habilitar Spark.
+- **41 assets declarados comprobados dentro del APK por SHA-256**, sin ausentes
+  ni diferencias: incluye Salbutamol, fotografías, SVG y fuentes. Canal nativo
+  CSV encontrado en DEX; recursos Android de icono y splash presentes.
+- Advertencias futuras de Kotlin sin error de build; no se migraron versiones.
+
+Datos/estabilidad e integración local preparados para entrega de demostración.
+Pendientes: prueba física de ESTE APK, CSV/selector Android, FCM con app cerrada,
+caducidad/conflictos físicos e iOS si se entrega esa plataforma. La suite no
+certifica despliegue remoto actualizado ni todas las operaciones en producción.
+GitHub: revisar y autorizar push posterior; Firebase/Render: comparar versiones
+remotas y autorizar cualquier publicación necesaria, sin repetir despliegues de
+funcionalidades ya confirmadas por el usuario. Ver pasos manuales al final.
+El artefacto y los 532 casos del antecedente siguiente son históricos.
+
+Logs actuales: `design-integration-validation-test-output.log` (primer intento),
+`design-integration-final-test-output.log` (imports),
+`design-integration-verified-test-output.log` (final),
+`design-integration-audit-test-output.log` y
+`design-integration-release-test-output.log` y
+`design-integration-artifact-test-output.log`. Excluidos de Git.
+
+## Antecedente: auditoría anterior a diseño
+
 ## Alcance definitivo
 
 Auditoría de estabilidad y preparación local de entrega. No se amplía alcance,
