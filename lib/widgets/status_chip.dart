@@ -20,17 +20,14 @@ class StatusChip extends StatelessWidget {
         AppColors.approvedBackground,
         AppColors.approvedText,
       ),
-      OrderStatus.enRuta => (AppColors.mint, AppColors.primary),
+      OrderStatus.enRuta => (AppColors.mint, AppColors.primaryDark),
       OrderStatus.entregado => (
         AppColors.successBackground,
         AppColors.successText,
       ),
       OrderStatus.cancelado ||
       OrderStatus.fallida => (AppColors.dangerBackground, AppColors.danger),
-      OrderStatus.reprogramado => (
-        AppColors.lavender,
-        AppColors.lavenderInk,
-      ),
+      OrderStatus.reprogramado => (AppColors.lavender, AppColors.lavenderInk),
     };
 
     return Container(
@@ -42,8 +39,9 @@ class StatusChip extends StatelessWidget {
         color: background,
         borderRadius: BorderRadius.circular(20),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
+      child: Wrap(
+        spacing: 5,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           Container(
             width: 5,
@@ -53,7 +51,6 @@ class StatusChip extends StatelessWidget {
               shape: BoxShape.circle,
             ),
           ),
-          const SizedBox(width: 5),
           Text(
             status.label,
             style: TextStyle(

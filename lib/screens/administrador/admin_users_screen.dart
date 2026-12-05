@@ -69,23 +69,13 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
         }).toList();
 
         return Scaffold(
-          floatingActionButton: FloatingActionButton.extended(
-            onPressed: () => _openForm(),
-            backgroundColor: AppColors.primary,
-            foregroundColor: Colors.white,
-            icon: const Icon(Icons.person_add_alt_1_rounded, size: 19),
-            label: const Text(
-              'Nuevo usuario',
-              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
-            ),
-          ),
           body: SafeArea(
             bottom: false,
             child: Column(
               children: [
                 Expanded(
                   child: AdminScrollList(
-                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 96),
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
                     headerPrefix: const AppTabHeader(
                       title: 'Gestión de usuarios',
                     ),
@@ -100,6 +90,15 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                         style: AppText.muted,
                       ),
                       const SizedBox(height: 18),
+                      FilledButton.icon(
+                        onPressed: () => _openForm(),
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(48, 48),
+                        ),
+                        icon: const Icon(Icons.person_add_alt_1_rounded),
+                        label: const Text('Nuevo usuario'),
+                      ),
+                      const SizedBox(height: 8),
                       OutlinedButton.icon(
                         onPressed: () => Navigator.of(context).push(
                           MaterialPageRoute(
@@ -181,7 +180,9 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                         ],
                       ),
                       const SizedBox(height: 12),
-                      if (users.isEmpty)
+                      if (users.isEmpty &&
+                          !PharmaService.instance.loadingUsers &&
+                          PharmaService.instance.usersError == null)
                         Padding(
                           padding: const EdgeInsets.only(top: 24),
                           child: EmptyState(

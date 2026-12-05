@@ -12,6 +12,7 @@ import '../../models/order.dart';
 import '../../theme/app_theme.dart';
 import '../../viewmodels/seller_orders_view_model.dart';
 import '../../widgets/app_header.dart';
+import '../../widgets/empty_state.dart';
 import '../../widgets/order_detail_card.dart';
 import '../../widgets/order_lifecycle_panel.dart';
 import '../../widgets/order_list_tile.dart';
@@ -57,9 +58,11 @@ class _RemoteSellerOrdersScreenState extends State<RemoteSellerOrdersScreen> {
                 if (vm.loading) const LinearProgressIndicator(),
                 if (vm.error != null) ...[
                   const SizedBox(height: 12),
-                  Text(
-                    vm.error!,
-                    style: const TextStyle(color: AppColors.danger),
+                  EmptyState(
+                    icon: Icons.error_outline_rounded,
+                    title: 'No se pudieron consultar los pedidos',
+                    description: vm.error!,
+                    isError: true,
                   ),
                 ],
                 const SizedBox(height: 16),
@@ -83,9 +86,14 @@ class _RemoteSellerOrdersScreenState extends State<RemoteSellerOrdersScreen> {
                   ),
                 ),
                 if (!vm.loading && vm.error == null && orders.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 24),
-                    child: Text('No hay pedidos en esta vista.'),
+                  EmptyState(
+                    icon: Icons.receipt_long_outlined,
+                    title: _status == null
+                        ? 'Sin pedidos'
+                        : 'Sin pedidos con este estado',
+                    description: _status == null
+                        ? 'Los pedidos recibidos aparecerán en este listado.'
+                        : 'Elige otro estado para consultar más pedidos.',
                   ),
                 for (final order in orders) ...[
                   const SizedBox(height: 12),

@@ -151,11 +151,24 @@ class _MaintenanceState extends State<AdminCatalogMaintenanceScreen> {
       categoryId = categories.keys.firstOrNull;
     }
     final form = GlobalKey<FormState>();
+    const requiredInputs = [
+      'nombre',
+      'presentacion',
+      'unidad_medida',
+      'motivo',
+      'ajuste',
+      'unidad_por_envase',
+      'precio',
+    ];
     Widget input(String key) => Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: TextFormField(
         controller: controllers[key],
-        decoration: InputDecoration(labelText: labels[key] ?? key),
+        decoration: InputDecoration(
+          labelText:
+              '${labels[key] ?? key}${requiredInputs.contains(key) ? ' *' : ''}',
+        ),
+        textInputAction: TextInputAction.next,
         keyboardType: ['ajuste', 'precio', 'unidad_por_envase'].contains(key)
             ? const TextInputType.numberWithOptions(signed: true, decimal: true)
             : TextInputType.text,

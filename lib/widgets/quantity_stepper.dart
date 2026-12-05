@@ -85,22 +85,17 @@ class _QuantityStepperState extends State<QuantityStepper> {
 
   @override
   Widget build(BuildContext context) {
-    final size = widget.compact ? 26.0 : 32.0;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         _StepButton(
-          size: size,
+          label: 'Disminuir cantidad',
           icon: Icons.remove_rounded,
           enabled: widget.value > widget.min && widget.max >= widget.min,
           onTap: () => _step(-1),
         ),
         SizedBox(
-          width: widget.editable
-              ? 52
-              : widget.compact
-              ? 26
-              : 34,
+          width: widget.editable ? 56 : 48,
           child: widget.editable
               ? TextField(
                   controller: controller,
@@ -123,7 +118,9 @@ class _QuantityStepperState extends State<QuantityStepper> {
                     ),
                   ],
                   decoration: const InputDecoration(
-                    isDense: true,
+                    labelText: 'Cantidad',
+                    floatingLabelBehavior: FloatingLabelBehavior.never,
+                    constraints: BoxConstraints(minHeight: 48),
                     filled: true,
                     fillColor: AppColors.surface,
                     border: InputBorder.none,
@@ -143,6 +140,7 @@ class _QuantityStepperState extends State<QuantityStepper> {
                 )
               : Text(
                   '${widget.value}',
+                  semanticsLabel: 'Cantidad: ${widget.value}',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: widget.compact ? 12 : 13.5,
@@ -152,9 +150,9 @@ class _QuantityStepperState extends State<QuantityStepper> {
                 ),
         ),
         _StepButton(
-          size: size,
+          label: 'Aumentar cantidad',
           icon: Icons.add_rounded,
-          enabled: widget.value < widget.max,
+          enabled: widget.value < widget.max && widget.max >= widget.min,
           onTap: () => _step(1),
         ),
       ],
@@ -164,36 +162,41 @@ class _QuantityStepperState extends State<QuantityStepper> {
 
 class _StepButton extends StatelessWidget {
   const _StepButton({
-    required this.size,
+    required this.label,
     required this.icon,
     required this.enabled,
     required this.onTap,
   });
 
-  final double size;
+  final String label;
   final IconData icon;
   final bool enabled;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: enabled ? AppColors.surface : AppColors.background,
-      borderRadius: BorderRadius.circular(8),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: enabled ? onTap : null,
-        child: Container(
-          width: size,
-          height: size,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: AppColors.border),
-          ),
-          child: Icon(
-            icon,
-            size: size * 0.5,
-            color: enabled ? AppColors.ink : AppColors.border,
+    final increase = icon == Icons.add_rounded;
+    return MergeSemantics(
+      child: Semantics(
+        label: label,
+        child: Tooltip(
+          message: label,
+          excludeFromSemantics: true,
+          child: SizedBox.square(
+            dimension: 48,
+            child: IconButton(
+              onPressed: enabled ? onTap : null,
+              style: IconButton.styleFrom(
+                backgroundColor: increase ? AppColors.primary : AppColors.mint,
+                foregroundColor: increase ? AppColors.surface : AppColors.ink,
+                disabledBackgroundColor: AppColors.background,
+                disabledForegroundColor: AppColors.muted,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              icon: Icon(icon),
+            ),
           ),
         ),
       ),

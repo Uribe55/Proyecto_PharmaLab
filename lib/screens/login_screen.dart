@@ -193,6 +193,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             AppTextField(
                               label: 'Correo electrónico',
                               hint: 'nombre@laboratorio.bo',
+                              isRequired: true,
                               controller: _emailController,
                               keyboardType: TextInputType.emailAddress,
                               textInputAction: TextInputAction.next,
@@ -215,6 +216,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             AppTextField(
                               label: 'Contraseña',
                               hint: 'Mínimo 6 caracteres',
+                              isRequired: true,
                               controller: _passwordController,
                               obscureText: _obscurePassword,
                               textInputAction: TextInputAction.done,

@@ -204,9 +204,16 @@ class _CatalogScreenState extends State<CatalogScreen> {
                               color: AppColors.ink,
                             ),
                           ),
-                          const Spacer(),
-                          if (!remote && _selectedCategory != null)
-                            Text(_selectedCategory!.label, style: AppText.meta),
+                          if (!remote && _selectedCategory != null) ...[
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                _selectedCategory!.label,
+                                style: AppText.meta,
+                                textAlign: TextAlign.end,
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -235,35 +242,36 @@ class _CatalogScreenState extends State<CatalogScreen> {
                                 ),
                               ),
                             )
-                          : GridView.builder(
-                              padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
+                          : CustomScrollView(
                               keyboardDismissBehavior:
                                   ScrollViewKeyboardDismissBehavior.onDrag,
-                              gridDelegate:
-                                  SliverGridDelegateWithFixedCrossAxisCount(
-                                    crossAxisCount:
-                                        MediaQuery.sizeOf(context).width >= 720
-                                        ? 3
-                                        : 2,
-                                    crossAxisSpacing: 12,
-                                    mainAxisSpacing: 12,
-                                    mainAxisExtent: 248,
+                              slivers: [
+                                SliverPadding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    20,
+                                    4,
+                                    20,
+                                    28,
                                   ),
-                              itemCount: products.length,
-                              itemBuilder: (context, index) {
-                                final product = products[index];
-                                return ProductCard(
-                                  product: product,
-                                  inCart:
-                                      CartViewModel.instance.quantityFor(
-                                        product,
-                                      ) >
-                                      0,
-                                  onViewCart: widget.onOpenCart,
-                                  onTap: () => _openProduct(product),
-                                  onAdd: () => _addToCart(product),
-                                );
-                              },
+                                  sliver: SliverProductGrid(
+                                    itemCount: products.length,
+                                    itemBuilder: (context, index) {
+                                      final product = products[index];
+                                      return ProductCard(
+                                        product: product,
+                                        inCart:
+                                            CartViewModel.instance.quantityFor(
+                                              product,
+                                            ) >
+                                            0,
+                                        onViewCart: widget.onOpenCart,
+                                        onTap: () => _openProduct(product),
+                                        onAdd: () => _addToCart(product),
+                                      );
+                                    },
+                                  ),
+                                ),
+                              ],
                             ),
                     ),
                   ],

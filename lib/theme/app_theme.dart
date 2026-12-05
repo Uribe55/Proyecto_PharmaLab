@@ -17,11 +17,11 @@ class AppColors {
 
   // Estados de pedido.
   static const Color pendingBackground = Color(0xFFFFF3E7);
-  static const Color pendingText = Color(0xFFB37828);
+  static const Color pendingText = Color(0xFF805017);
   static const Color approvedBackground = Color(0xFFE7F1FA);
   static const Color approvedText = Color(0xFF2B6CB0);
   static const Color successBackground = Color(0xFFE8F5ED);
-  static const Color successText = Color(0xFF2E7D5B);
+  static const Color successText = Color(0xFF276749);
   static const Color danger = Color(0xFFC0392B);
   static const Color dangerBackground = Color(0xFFFDECEA);
 
@@ -159,11 +159,9 @@ class AppTheme {
           horizontal: 15,
           vertical: 15,
         ),
-        hintStyle: TextStyle(
-          fontSize: 13,
-          color: AppColors.muted.withValues(alpha: 0.75),
-        ),
+        hintStyle: TextStyle(fontSize: 13, color: AppColors.muted),
         helperStyle: AppText.meta,
+        errorMaxLines: 5,
         errorStyle: const TextStyle(
           fontSize: 11,
           color: AppColors.danger,
@@ -215,6 +213,7 @@ class AppTheme {
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           foregroundColor: AppColors.primary,
+          minimumSize: const Size(48, 48),
           textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
         ),
       ),

@@ -87,27 +87,22 @@ class DashboardSectionTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
+    return Wrap(
+      spacing: 8,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: AppText.h3),
-              if (caption != null) ...[
-                const SizedBox(height: 2),
-                Text(
-                  caption!,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppText.meta.copyWith(fontSize: 10.5),
-                ),
-              ],
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Semantics(header: true, child: Text(title, style: AppText.h3)),
+            if (caption != null) ...[
+              const SizedBox(height: 2),
+              Text(caption!, style: AppText.meta),
             ],
-          ),
+          ],
         ),
-        if (action != null) ...[const SizedBox(width: 8), action!],
+        ?action,
       ],
     );
   }
@@ -198,9 +193,14 @@ class DashboardKpiGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final columns =
+        final preferredColumns =
             columnsBuilder?.call(constraints.maxWidth) ??
             DashboardLayout.kpiColumns(constraints.maxWidth);
+        final minimumWidth = MediaQuery.textScalerOf(context).scale(12) * 11;
+        final columns =
+            ((constraints.maxWidth + spacing) / (minimumWidth + spacing))
+                .floor()
+                .clamp(1, preferredColumns);
         final itemWidth = DashboardLayout.gridItemWidth(
           constraints.maxWidth,
           columns,

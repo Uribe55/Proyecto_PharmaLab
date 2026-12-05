@@ -33,4 +33,27 @@ void main() {
       );
     });
   }
+
+  testWidgets('Dosis o formulación incompatibles muestran Sin foto', (
+    tester,
+  ) async {
+    for (final presentation in ['Tabletas de 250 mg', 'Jarabe 500 mg / 5 ml']) {
+      final product = Product(
+        id: 'PROD001',
+        name: 'Paracetamol',
+        brand: '',
+        presentation: presentation,
+        category: ProductCategory.insumosClinicos,
+        price: 10,
+        stock: 5,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: ProductImage(product: product)),
+        ),
+      );
+      expect(find.text('Sin foto'), findsOneWidget);
+      expect(find.byType(Image), findsNothing);
+    }
+  });
 }

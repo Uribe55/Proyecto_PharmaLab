@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../models/product.dart';
 import '../../viewmodels/cart_view_model.dart';
@@ -81,6 +82,9 @@ class HomeScreen extends StatelessWidget {
       builder: (context, _) {
         final pharmacy = PharmaService.instance.pharmacy;
         final remote = PharmaService.instance.usesFirebase;
+        final textScaler = MediaQuery.textScalerOf(context);
+        final categoryHeight = 82 + textScaler.scale(37);
+        final categoryWidth = textScaler.scale(110).clamp(124.0, 220.0);
         final featured = remote
             ? vm.featuredProducts
             : PharmaService.instance.featuredProducts;
@@ -93,7 +97,7 @@ class HomeScreen extends StatelessWidget {
                 SliverList.list(
                   children: [
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                      padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
                       child: Row(
                         children: const [
                           Expanded(
@@ -108,7 +112,7 @@ class HomeScreen extends StatelessWidget {
                       ),
                     ),
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -136,8 +140,11 @@ class HomeScreen extends StatelessWidget {
                         child: InkWell(
                           onTap: () => _openCatalog(context),
                           child: Container(
-                            height: 48,
-                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            constraints: const BoxConstraints(minHeight: 48),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 8,
+                            ),
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(12),
                               border: Border.all(color: AppColors.border),
@@ -178,7 +185,7 @@ class HomeScreen extends StatelessWidget {
                       padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
                       child: remote
                           ? SizedBox(
-                              height: 108,
+                              height: categoryHeight,
                               child: ListView.separated(
                                 scrollDirection: Axis.horizontal,
                                 itemCount: vm.categories.length,
@@ -187,7 +194,7 @@ class HomeScreen extends StatelessWidget {
                                 itemBuilder: (context, index) {
                                   final item = vm.categories[index];
                                   return SizedBox(
-                                    width: 122,
+                                    width: categoryWidth,
                                     child: CategoryCard(
                                       category: item.visualCategory,
                                       labelOverride: item.name,
@@ -199,7 +206,7 @@ class HomeScreen extends StatelessWidget {
                               ),
                             )
                           : SizedBox(
-                              height: 108,
+                              height: categoryHeight,
                               child: ListView.separated(
                                 scrollDirection: Axis.horizontal,
                                 itemCount: ProductCategory.values.length,
@@ -209,7 +216,7 @@ class HomeScreen extends StatelessWidget {
                                   final category =
                                       ProductCategory.values[index];
                                   return SizedBox(
-                                    width: 122,
+                                    width: categoryWidth,
                                     child: CategoryCard(
                                       category: category,
                                       onTap: () =>
@@ -248,15 +255,7 @@ class HomeScreen extends StatelessWidget {
                     featured.isNotEmpty)
                   SliverPadding(
                     padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-                    sliver: SliverGrid.builder(
-                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: MediaQuery.sizeOf(context).width >= 720
-                            ? 3
-                            : 2,
-                        crossAxisSpacing: 12,
-                        mainAxisSpacing: 12,
-                        mainAxisExtent: 248,
-                      ),
+                    sliver: SliverProductGrid(
                       itemCount: featured.length,
                       itemBuilder: (context, index) {
                         final product = featured[index];
@@ -296,119 +295,57 @@ class _PromoBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final illustration = SizedBox(
+      width: 76,
+      height: 66,
+      child: SvgPicture.asset(
+        'assets/images/products/microscopio.svg',
+        excludeFromSemantics: true,
+      ),
+    );
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('Insumos para tu laboratorio', style: AppText.h2),
+        const SizedBox(height: 6),
+        const Text(
+          'Encuentra reactivos, equipos y material clínico.',
+          style: AppText.muted,
+        ),
+        const SizedBox(height: 10),
+        FilledButton(
+          onPressed: onExplore,
+          style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+          child: const Text('Explorar catálogo'),
+        ),
+      ],
+    );
     return Container(
-      margin: const EdgeInsets.fromLTRB(20, 18, 20, 0),
-      padding: const EdgeInsets.fromLTRB(18, 18, 12, 18),
+      margin: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
           colors: [AppColors.mint, AppColors.brandGreenTint],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.primary.withValues(alpha: 0.14)),
+        border: Border.all(color: AppColors.border),
       ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'TU ALIADO EN DIAGNÓSTICO',
-                  style: AppText.eyebrow.copyWith(
-                    fontSize: 8.5,
-                    letterSpacing: 1.25,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Ciencia y calidad.\nEn cada pedido.',
-                  style: AppText.h2.copyWith(fontSize: 19.5, height: 1.18),
-                ),
-                const SizedBox(height: 6),
-                const Text(
-                  'Soluciones que hacen la diferencia.',
-                  style: AppText.meta,
-                ),
-                const SizedBox(height: 10),
-                InkWell(
-                  onTap: onExplore,
-                  borderRadius: BorderRadius.circular(6),
-                  child: const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 2),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          'Explorar catálogo',
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.primary,
-                          ),
-                        ),
-                        SizedBox(width: 3),
-                        Icon(
-                          Icons.arrow_forward_rounded,
-                          size: 14,
-                          color: AppColors.primary,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 10),
-          Container(
-            width: 80,
-            height: 100,
-            decoration: BoxDecoration(
-              color: AppColors.surface.withValues(alpha: 0.9),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: AppColors.primary.withValues(alpha: 0.12),
-              ),
-            ),
-            child: Stack(
-              children: [
-                const Center(
-                  child: Icon(
-                    Icons.biotech_rounded,
-                    size: 38,
-                    color: AppColors.primary,
-                  ),
-                ),
-                Positioned(
-                  top: 10,
-                  right: 12,
-                  child: Container(
-                    width: 6,
-                    height: 6,
-                    decoration: BoxDecoration(
-                      color: AppColors.primary.withValues(alpha: 0.4),
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                ),
-                Positioned(
-                  bottom: 12,
-                  left: 12,
-                  child: Container(
-                    width: 9,
-                    height: 9,
-                    decoration: BoxDecoration(
-                      color: AppColors.primary.withValues(alpha: 0.18),
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final textWidth = MediaQuery.textScalerOf(context).scale(16) * 12;
+          return constraints.maxWidth >= textWidth + 88
+              ? Row(
+                  children: [
+                    Expanded(child: content),
+                    const SizedBox(width: 12),
+                    illustration,
+                  ],
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [illustration, const SizedBox(height: 8), content],
+                );
+        },
       ),
     );
   }
@@ -441,14 +378,14 @@ class _QualityNote extends StatelessWidget {
             ),
           ],
         ),
-        SizedBox(height: 5),
-        Text(
-          remote
-              ? 'Catálogo desde Firebase · pedidos todavía no habilitados.'
-              : 'Precios y existencias de demostración.',
-          textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 9.5, color: AppColors.muted),
-        ),
+        if (!remote) ...[
+          const SizedBox(height: 5),
+          const Text(
+            'Precios y existencias de demostración.',
+            textAlign: TextAlign.center,
+            style: AppText.meta,
+          ),
+        ],
       ],
     );
   }

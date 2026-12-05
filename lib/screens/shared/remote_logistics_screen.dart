@@ -71,6 +71,7 @@ class _RemoteLogisticsScreenState extends State<RemoteLogisticsScreen> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, update) => AlertDialog(
+          scrollable: true,
           title: const Text('Entrega fallida'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -209,8 +210,11 @@ class _RemoteLogisticsScreenState extends State<RemoteLogisticsScreen> {
                       headerPrefix: _tabHeader,
                       padding: const EdgeInsets.all(20),
                       children: const [
-                        Text(
-                          'No se pudieron consultar las entregas. Revisa tu sesión y permisos.',
+                        EmptyState(
+                          icon: Icons.error_outline_rounded,
+                          title: 'No se pudieron consultar las entregas',
+                          description: 'Comprueba la conexión y los permisos de tu sesión.',
+                          isError: true,
                         ),
                       ],
                     );
@@ -273,10 +277,18 @@ class _RemoteLogisticsScreenState extends State<RemoteLogisticsScreen> {
                         ),
                       const SizedBox(height: 16),
                       if (records.isEmpty)
-                        const EmptyState(
+                        EmptyState(
                           icon: Icons.local_shipping_outlined,
-                          title: 'Sin entregas en esta vista',
-                          description: 'Las entregas aparecerán aquí cuando correspondan a la categoría seleccionada.',
+                          title: _filter != null
+                              ? 'Sin entregas con este estado'
+                              : widget.history
+                              ? 'Sin entregas completadas'
+                              : 'Sin entregas asignadas',
+                          description: _filter != null
+                              ? 'Elige otro estado para consultar más entregas.'
+                              : widget.history
+                              ? 'Las entregas confirmadas aparecerán en el historial.'
+                              : 'Las entregas aparecerán cuando se registren asignaciones.',
                         ),
                       for (final d in records)
                         DeliveryCard(

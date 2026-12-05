@@ -70,7 +70,11 @@ void main() {
         MaterialApp(theme: AppTheme.lightTheme, home: const ClientShell()),
       );
       await tester.pumpAndSettle();
-      final card = find.byType(ProductCard).first;
+      final featuredProduct = session.featuredProducts.first;
+      final card = find.byWidgetPredicate(
+        (widget) =>
+            widget is ProductCard && widget.product.id == featuredProduct.id,
+      );
       await tester.scrollUntilVisible(
         card,
         250,

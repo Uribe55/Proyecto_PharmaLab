@@ -115,6 +115,7 @@ class _AdminInventoryScreenState extends State<AdminInventoryScreen> {
                   children: [
                     AppTextField(
                       label: 'Nombre',
+                      isRequired: true,
                       hint: 'Ej. TSH ELISA',
                       controller: name,
                       validator: (value) => (value ?? '').trim().isEmpty
@@ -132,6 +133,7 @@ class _AdminInventoryScreenState extends State<AdminInventoryScreen> {
                     const SizedBox(height: 10),
                     AppTextField(
                       label: 'Presentación',
+                      isRequired: true,
                       hint: 'Ej. Kit x 96 pocillos',
                       controller: presentation,
                       validator: (value) => (value ?? '').trim().isEmpty
@@ -189,6 +191,7 @@ class _AdminInventoryScreenState extends State<AdminInventoryScreen> {
                         Expanded(
                           child: AppTextField(
                             label: 'Precio (Bs)',
+                            isRequired: true,
                             hint: '0.00',
                             controller: price,
                             validator: (value) {
@@ -210,6 +213,7 @@ class _AdminInventoryScreenState extends State<AdminInventoryScreen> {
                         Expanded(
                           child: AppTextField(
                             label: 'Stock inicial',
+                            isRequired: true,
                             hint: '0',
                             controller: stock,
                             validator: (value) {
@@ -226,6 +230,7 @@ class _AdminInventoryScreenState extends State<AdminInventoryScreen> {
                     const SizedBox(height: 10),
                     AppTextField(
                       label: 'Unidad de venta',
+                      isRequired: true,
                       hint: 'Caja, kit, equipo…',
                       controller: unit,
                       validator: (value) => (value ?? '').trim().isEmpty
@@ -259,6 +264,7 @@ class _AdminInventoryScreenState extends State<AdminInventoryScreen> {
                     const SizedBox(height: 10),
                     AppTextField(
                       label: 'Unidades por envase',
+                      isRequired: true,
                       hint: '1',
                       controller: units,
                       keyboardType: TextInputType.number,
@@ -403,6 +409,7 @@ class _AdminInventoryScreenState extends State<AdminInventoryScreen> {
     final shouldSave = await _inventoryDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: const Text('Actualizar precio'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -412,6 +419,7 @@ class _AdminInventoryScreenState extends State<AdminInventoryScreen> {
             const SizedBox(height: 12),
             AppTextField(
               label: 'Nuevo precio (Bs)',
+              isRequired: true,
               hint: '0.00',
               controller: controller,
               keyboardType: const TextInputType.numberWithOptions(
@@ -466,6 +474,7 @@ class _AdminInventoryScreenState extends State<AdminInventoryScreen> {
                 const SizedBox(height: 12),
                 AppTextField(
                   label: 'Cantidad que ingresa',
+                  isRequired: true,
                   hint: '0',
                   controller: quantity,
                   keyboardType: TextInputType.number,

@@ -26,10 +26,20 @@ void main() {
     await _loginAs(tester, 'Ana Vargas');
 
     expect(find.text('Pedidos de farmacias.'), findsOneWidget);
-    expect(find.text('PL-2026-0841'), findsOneWidget);
+    final orderNumber = find.text('PL-2026-0841');
+    final vertical = find
+        .byWidgetPredicate(
+          (widget) =>
+              widget is Scrollable &&
+              widget.axisDirection == AxisDirection.down,
+        )
+        .first;
+    await tester.scrollUntilVisible(orderNumber, 180, scrollable: vertical);
+    await tester.pumpAndSettle();
+    expect(orderNumber.hitTestable(), findsOneWidget);
 
     // Revisión y aprobación (RF-11).
-    await tester.tap(find.text('PL-2026-0841'));
+    await tester.tap(orderNumber);
     await tester.pumpAndSettle();
     expect(find.text('Revisión y aprobación'), findsOneWidget);
     await tester.scrollUntilVisible(
@@ -68,7 +78,10 @@ void main() {
     await tester.tap(find.text('Asignar'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Panel de pedidos'), findsOneWidget);
+    final panel = find.text('Panel de pedidos');
+    await tester.scrollUntilVisible(panel, -180, scrollable: vertical);
+    await tester.pumpAndSettle();
+    expect(panel.hitTestable(), findsOneWidget);
     expect(
       PharmaService.instance.orders
           .firstWhere((order) => order.number == 'PL-2026-0841')
@@ -81,6 +94,9 @@ void main() {
     await tester.tap(find.text('Entregas'));
     await tester.pumpAndSettle();
     expect(find.text('Del almacén a la farmacia.'), findsOneWidget);
+    await tester.scrollUntilVisible(orderNumber, 180, scrollable: vertical);
+    await tester.pumpAndSettle();
     expect(find.text('PL-2026-0841'), findsOneWidget);
+    expect(orderNumber.hitTestable(), findsOneWidget);
   });
 }
