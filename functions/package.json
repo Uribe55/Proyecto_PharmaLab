@@ -11,7 +11,9 @@
     "test:employees-rules": "node --test --test-concurrency=1 test/employees.rules.cjs",
     "start": "node src/server.js",
     "test:http": "node --test --test-concurrency=1 test/http.test.js",
-    "test:performance": "node test/performance.bench.cjs"
+    "test:performance": "node test/performance.bench.cjs",
+    "test:delivery-primary": "node scripts/validate-delivery.cjs primary",
+    "test:delivery-regression": "node scripts/validate-delivery.cjs regression"
   },
   "dependencies": {
     "firebase-admin": "^14.5.1",

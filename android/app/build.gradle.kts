@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -6,6 +8,12 @@ plugins {
     // END: FlutterFire Configuration
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+val releasePropertiesFile = rootProject.file("key.properties")
+val releaseProperties = Properties()
+if (releasePropertiesFile.isFile) {
+    releasePropertiesFile.inputStream().use { releaseProperties.load(it) }
 }
 
 android {
@@ -34,11 +42,28 @@ android {
         versionName = flutter.versionName
     }
 
+    if (releasePropertiesFile.isFile) {
+        signingConfigs {
+            create("release") {
+                fun requiredProperty(name: String): String =
+                    releaseProperties.getProperty(name)?.takeIf { it.isNotBlank() }
+                        ?: error("Falta $name en android/key.properties")
+                keyAlias = requiredProperty("keyAlias")
+                keyPassword = requiredProperty("keyPassword")
+                storePassword = requiredProperty("storePassword")
+                storeFile = file(requiredProperty("storeFile"))
+                require(storeFile?.isFile == true) { "No se encontró el keystore release local." }
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // La clave propia se configura localmente. La alternativa debug
+            // solo sirve para una demostración instalable, no distribución formal.
+            signingConfig = signingConfigs.getByName(
+                if (releasePropertiesFile.isFile) "release" else "debug"
+            )
         }
     }
 }

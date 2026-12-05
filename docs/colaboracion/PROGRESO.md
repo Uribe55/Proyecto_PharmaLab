@@ -1,5 +1,56 @@
 # Progreso vigente al 04/12/2026
 
+## Estado vigente de entrega — 05/12/2026
+
+Esta sección y `../CIERRE_FINAL_PHARMALAB.md` prevalecen sobre los antecedentes
+históricos que siguen. Alcance definitivo autorizado: auditoría de estabilidad,
+validación completa, APK release de demostración y documentación; sin nuevas
+funciones, cambios estéticos, commit, push, despliegues ni datos reales.
+
+**Recuperación y cambio obligatorio de contraseñas de empleados: POSPUESTOS.**
+Los empleados nuevos usan directamente la contraseña asignada por el
+administrador con `credencial_estado: normal`. Las menciones posteriores al
+Bloque 3, recuperación o credenciales temporales describen trabajo histórico,
+no funcionalidades comprometidas para esta entrega. Se conservan restricciones
+de cuentas antiguas y recuperación independiente de clientes.
+
+Auditoría: gestión existente de empleados, edición y activación/desactivación
+transaccional inspeccionadas. Prueba ampliada para reactivación coherente en
+`empleado` y `usuarios`. Corregido el runner Node: usar exclusión explícita
+`--test-skip-pattern` para el callable que requiere Functions; el patrón negativo
+anterior podía incluirlo al coincidir con el archivo bajo Node 26. Primer intento:
+283 Flutter y 195 Node aprobadas, 1 fallo de infraestructura callable. No se
+modificó lógica comercial ni se debilitaron reglas. Repetición completa de
+`Validate-Delivery.ps1 -Full`: salida 0, analyze limpio, **283 Flutter + 249
+backend/reglas = 532 aprobadas, 0 fallidas**. Node reporta 0 skipped; **1 callable
+excluido por filtro**, porque necesita Functions y el alcance es HTTP Render.
+No sumar reintentos ni tratar variantes de reglas como funciones nuevas.
+`npm audit --omit=dev`: 0 vulnerabilidades. Pruebas en emuladores demo-*;
+Node local 26.9.0, Node 22 sigue declarado para producción.
+
+APK release demo generado con `scripts/Build-PharmaLab.ps1 -Demo`, salida 0:
+`build/app/outputs/flutter-apk/app-release.apk`, 82.589.858 bytes, firma debug
+existente verificada por apksigner; sin nuevas claves privadas. URL
+`https://pharmlab-api.onrender.com` comprobada dentro de libapp.so en las tres
+ABI; build declara deployment Render. SHA-256 y detalle de suites en el cierre.
+Datos/estabilidad listos localmente para demostración; aceptación física de este
+APK y correspondencia con versión remota pendientes. No se hicieron nuevos
+cambios visuales ni modificaciones funcionales ajenas al cierre.
+
+La evidencia PROD anterior sigue siendo la reportada por el usuario; AUTO no
+certifica el APK en teléfono ni la versión remota de Render. Conservar índice
+local y reglas publicadas ya verificadas. Guía: `../PASOS_MANUALES_ENTREGA.txt`.
+
+## Android: rutas entre unidades — 05/12/2026
+
+Reproducido el fallo de creación de `:firebase_messaging:compileDebugUnitTestSources`: AGP intentaba relativizar `build/firebase_messaging` en D: respecto del plugin de Pub Cache en C:. Corrección localizada en `android/build.gradle.kts`: solo los subproyectos situados en otra unidad conservan outputs en su propio directorio `build`; la aplicación mantiene su salida Flutter habitual. No se modifican dependencias, firma, configuración Firebase/Render ni cambios locales previos. Comprobación de creación de tareas con `--dry-run`: BUILD SUCCESSFUL. Compilación `flutter build apk --debug --dart-define=PHARMALAB_DEPLOYMENT=render --dart-define=PHARMALAB_API_URL=https://pharmlab-api.onrender.com`: correcta; APK generado en `build/app/outputs/flutter-apk/app-debug.apk`. No equivale a release firmado ni a prueba física. Si el IDE conserva el diagnóstico anterior, recargar proyectos Java o limpiar su workspace de lenguaje y reiniciar VS Code. Sin commit, push ni despliegues.
+
+## Corrección visual de entrega — 05/12/2026
+
+Por solicitud expresa del usuario, cambio localizado en `main`: retirada la franja técnica global que mostraba `FirebaseEnvironment.modeLabel` desde el builder de `PharmaLabApp` (`lib/main.dart`). `debugShowCheckedModeBanner: false` ya estaba configurado y se conserva. Sin cambios en validaciones Firebase/Render, bloqueo de configuración inválida, avisos de sesión offline, sincronización pendiente, deuda o errores operativos. Se preservan los cambios locales del paquete de estabilidad.
+
+AUTO: `flutter analyze` sin observaciones y 42 pruebas relacionadas aprobadas. Cuatro nuevas pruebas de presentación recorren administrador, vendedor, repartidor y cliente, comprueban ausencia de franja/DEBUG y que el navegador utiliza toda la altura sin espacio superior reservado. Regresiones de configuración, sesión offline, cola, estados pendientes y flujos demo de los cuatro roles aprobadas. La prueba del repartidor se adaptó para desplazar la tarjeta hasta que sea pulsable tras el cambio de altura; conserva sus verificaciones funcionales. Validación visual física y APK release pendientes; sin commit, push ni despliegues en esta corrección.
+
 ## Integración de ramas — 05/12/2026
 
 Fusión solicitada de `origin/feature/funcionalidades` (`ba67786`) en `main` (`c311f5b`), con prioridad a funcionalidades y conservación de estabilidad. Respaldo local: `respaldo/main-antes-fusion-20261205`. Se combinaron sesión/offline/FCM/PDF con auditoría comercial, deuda y recuperación de credenciales; los hooks de notificación conservan también el token de autorización. Una credencial temporal no restaura un módulo protegido ni habilita sincronización.
@@ -78,3 +129,8 @@ Los fallos posteriores deben registrarse como regresión nueva con entorno y evi
 ## Bloque 3 — candidato para revisión local
 
 Paquete preparado a partir del ZIP de la rama de estabilidad. 6 pruebas unitarias Node con dobles aprobadas; sintaxis Node comprobada. No se ejecutó Flutter, compilación de reglas ni integración con Auth/Firestore por falta de entorno instalado. No se publicaron reglas ni se desplegó Render. Ver `../BLOQUE_3_EMPLEADOS_GUIA.txt`.
+
+
+## 05/12/2026 — cierre de estabilidad para entrega (alcance reducido)
+
+Decisión del responsable: se posponen recuperación administrativa y cambio obligatorio de contraseña de empleados. El ZIP local ya conserva la contraseña asignada por el administrador y las altas con credencial normal; se mantienen los bloqueos históricos. Este candidato refuerza vínculo/cargo de vendedores y repartidores y evita asignar entregas nuevas a repartidores restringidos o duplicados; añade una prueba HTTP, un validador reproducible y preparación del APK con firma local. No se cambian reglas de negocio de inventario, farmacias, pedidos o trabajo de otros integrantes. Node 22: 10 pruebas unitarias (4 nuevas + 6 históricas) aprobadas. Flutter, emuladores, despliegue y APK no ejecutados en este entorno; quedan pendientes de validación local/física. Ver [CIERRE_ESTABILIDAD_ENTREGA.md](../CIERRE_ESTABILIDAD_ENTREGA.md). Los registros anteriores son evidencia histórica y no certifican este candidato.

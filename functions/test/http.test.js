@@ -133,6 +133,26 @@ test("cuatro roles: aprobación, asignación y entrega; empleado bloqueado recha
   assert.equal((await db.doc('lotes_productos/L2').get()).get('cantidad_disponible'), 3);
   assert.equal((await call(path, "repartidor", {state: "entregado"})).status, 200);
 });
+test("asignación rechaza credencial restringida o vínculo incoherente sin crear entrega", async () => {
+  const id = (await call("/api/orders", "cliente", order())).body.data.orderId;
+  assert.equal((await call(`/api/orders/${id}/approve`, "administrador", {})).status, 200);
+  const user = db.doc(`usuarios/${identities.repartidor.uid}`);
+  const assign = () => call(`/api/orders/${id}/assign`, "vendedor", {employeeId: "repartidor"});
+  for (const state of ["temporal", "error", "cambiando", "restableciendo"]) {
+    await user.update({credencial_estado: state});
+    assert.equal((await assign()).status, 412);
+  }
+  await user.update({credencial_estado: "normal", empleado_id: "otro"});
+  assert.equal((await assign()).status, 412);
+  await user.update({empleado_id: "repartidor"});
+  const duplicate = db.doc("empleado/duplicate-driver");
+  await duplicate.set({usuario_id: identities.repartidor.uid, cargo: "Repartidor", estado: true});
+  assert.equal((await assign()).status, 412);
+  assert.equal((await db.collection("entregas").get()).size, 0);
+  await duplicate.delete();
+  assert.equal((await assign()).status, 200);
+});
+
 test("reglas Render bloquean bypass de clientes y conservan lectura de roles", async () => {
   const result = await call("/api/orders", "cliente", order()), id = result.body.data.orderId;
   for (const role of ["cliente", "vendedor", "administrador"]) {

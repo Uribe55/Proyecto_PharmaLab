@@ -1,0 +1,75 @@
+PHARMALAB - ENTREGA: PASOS MANUALES (05/12/2026)
+
+No se hicieron commit, push, despliegues ni cambios en Firebase real durante
+esta auditoría. No ejecutar migraciones antiguas por aparecer en documentación.
+
+1. FIREBASE
+   Conservar las reglas ya publicadas y el índice de pedidos confirmado:
+   id_cliente ASC + fecha_pedido DESC. firestore.indexes.json se conserva.
+   Comparar, sin publicar automáticamente, el ruleset remoto con
+   firestore.render.rules para el despliegue Render. Si difiere, revisar y
+   autorizar expresamente su publicación antes de probar escrituras reales.
+   Verificar el contador configuracion/contadores_empleados: ultimo_numero y
+   ultimo_id deben coincidir con los EMP existentes. No reiniciarlo ni copiar
+   un valor histórico de ejemplo. No cambiar credenciales antiguas restringidas
+   masivamente: requieren revisión autorizada de cada cuenta.
+
+2. RENDER
+   Confirmar que el servicio https://pharmlab-api.onrender.com corresponde al
+   backend aprobado y responde en /health. El APK incorpora esa URL.
+   Comparar la versión desplegada con la versión local revisada; desplegar
+   únicamente con autorización. Mantener Node 22 y la configuración privada
+   existente; nunca subir cuentas de servicio o variables privadas a Git.
+   El código local retira endpoints de recuperación/cambio obligatorio de
+   empleados y comprueba vínculos activos para acciones y asignaciones.
+   La prueba local de HTTP no acredita un despliegue remoto actualizado.
+
+3. GITHUB
+   Revisar git diff y los archivos nuevos de scripts, backend, pruebas y docs.
+   Excluir APK, logs, node_modules, .env, key.properties y claves privadas.
+   Tras autorización, crear el commit común y publicar los cambios revisados.
+   No se hizo ninguna operación de publicación durante esta auditoría.
+
+4. INSTALAR Y PROBAR EN TELÉFONO
+   APK: build/app/outputs/flutter-apk/app-release.apk (ver cierre para resultado).
+   Instalar mediante transferencia o:
+   adb install -r build/app/outputs/flutter-apk/app-release.apk
+   No desinstalar para resolver una firma distinta sin respaldar antes los
+   datos locales y la cola pendiente. La firma demo reutiliza la clave debug
+   existente; no equivale a firma de distribución formal.
+   - Administrador: crear empleado de prueba con contraseña asignada; cerrar
+     sesión y entrar directamente con ella, sin recuperación ni cambio forzado.
+     Editar teléfono/datos, desactivar, comprobar bloqueo de acceso/operaciones,
+     reactivar y entrar nuevamente. Comprobar usuario_id, empleado_id y estado.
+   - Cliente: crear un pedido con varios productos y lotes FEFO; revisar total,
+     historial propio y ausencia de información de otra farmacia. Cancelar un
+     pedido pendiente y confirmar restitución única, incluso tras reintento.
+   - Farmacias: marcar deuda con motivo desde administrador; comprobar que el
+     cliente consulta catálogo/historial pero no confirma compra. Regularizar
+     y comprobar compra habilitada, auditoría y estados coherentes.
+   - Vendedor/repartidor: aprobar, asignar y entregar; repartidor sin precios.
+     Probar entrega fallida sin devolver stock indebidamente. Verificar que un
+     empleado desactivado no recibe nuevas asignaciones.
+   - Trabajo integrado: carrito tras reinicio/cambio de cuenta, cola offline y
+     reconexión sin duplicados, PDF, CSV y navegación de los cuatro roles.
+     Confirmar FCM con app cerrada y permiso Android. FCM y caducidad física de
+     sesión siguen requiriendo evidencia específica, no quedan certificados
+     por tests automatizados. No introducir más cambios estéticos.
+   Realizar escrituras únicamente con cuentas/datos de prueba autorizados;
+   no utilizar pedidos comerciales reales para la demostración.
+
+5. REPRODUCIR VALIDACIÓN LOCAL
+   $env:JAVA_TOOL_OPTIONS='-Duser.language=en -Duser.country=US'
+   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Validate-Delivery.ps1 -Full
+   npm.cmd --prefix functions audit --omit=dev
+   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Build-PharmaLab.ps1 -Demo
+   Detener antes otros emuladores propios que ocupen 8080, 8085 y 9099.
+   El runner usa exclusivamente proyectos demo-* y emuladores locales.
+   -Full excluye un caso callable que necesita el emulador Functions;
+   el flujo HTTP Render sí forma parte de la validación.
+
+ALCANCE DEFINITIVO
+Recuperación y cambio obligatorio de contraseñas de empleados: POSPUESTOS.
+Los empleados nuevos usan directamente la contraseña asignada por el admin.
+No confundir -Demo (firma de demostración) con datos demo: este APK conecta
+Firebase real y Render. La recuperación por correo del cliente se conserva.

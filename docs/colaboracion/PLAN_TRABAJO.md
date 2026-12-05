@@ -1,5 +1,17 @@
 # Plan colaborativo
 
+## Cierre autorizado de estabilidad — 05/12/2026
+
+Integrante 1: auditoría final solicitada por el usuario, sin ampliar funciones ni
+modificar diseño. Superficies: scripts de validación/build, pruebas de empleados
+y documentos de cierre. Contrato de entrega: empleados nuevos usan contraseña
+asignada y credencial normal; recuperación y cambio obligatorio de empleados
+quedan pospuestos. No reimplementar farmacias, FEFO, correlativos ni trabajo de
+compañeros. Conservar reglas e índices locales; no publicar ni escribir datos
+reales. APK `-Demo` reutiliza firma local existente y conecta Firebase/Render.
+La sección vigente de PROGRESO y CIERRE_FINAL_PHARMALAB documentan la evidencia;
+las tareas antiguas de recuperación descritas debajo son antecedentes.
+
 Objetivo: tres ramas desde el mismo SHA revisado de `main`. No iniciar implementaciones hasta fijar la base según [protocolo](PROTOCOLO_GIT.md). La preparación documental no crea ni publica ramas.
 
 ## Distribución actualizada

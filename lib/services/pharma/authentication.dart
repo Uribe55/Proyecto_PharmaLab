@@ -361,6 +361,18 @@ mixin _PharmaAuthentication on _PharmaServiceState {
       final contact = employees.docs.isEmpty
           ? null
           : employees.docs.single.data();
+      // El acceso operativo debe coincidir con el contrato del backend.
+      // Se conserva el administrador heredado sin documento EMP.
+      if (userRole == UserRole.vendedor || userRole == UserRole.repartidor) {
+        if (contact == null ||
+            contact['estado'] != true ||
+            contact['cargo'] != userRole.label ||
+            contact['usuario_id'] != user.uid ||
+            (accountData['empleado_id'] != null &&
+                accountData['empleado_id'] != employees.docs.single.id)) {
+          return 'El empleado no está activo o su vínculo no es válido.';
+        }
+      }
       _employeeId = employees.docs.isEmpty ? null : employees.docs.single.id;
       _currentPharmacy = null;
       _pharmacyId = null;

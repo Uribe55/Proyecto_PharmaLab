@@ -1,5 +1,6 @@
 "use strict";
 const {credentialsAllowed} = require("./employee_credentials");
+const {employeeLinkMatches, driverAssignable} = require("./employee_access");
 const {Timestamp} = require("firebase-admin/firestore");
 const {fail, LIMITS} = require("./inventory");
 const {SCHEMA} = require("./orders");
@@ -9,12 +10,11 @@ async function actor(tx, db, uid, token = {}) {
   if (!validId(uid)) fail("unauthenticated", "Inicia sesión.");
   const doc = await tx.get(db.doc(`usuarios/${uid}`));
   if (!doc.exists || doc.get("estado") !== true) fail("permission-denied", "Cuenta inactiva.");
-  if (!credentialsAllowed(doc.data(), token)) fail("permission-denied", "Debes actualizar tu contraseña e iniciar sesión nuevamente.");
+  if (!credentialsAllowed(doc.data(), token)) fail("permission-denied", "Cuenta restringida o sesión antigua. Contacta al administrador.");
   let employeeId;
   if (["vendedor", "repartidor"].includes(doc.get("rol"))) {
     const employees = await tx.get(db.collection("empleado").where("usuario_id", "==", uid).limit(2));
-    const expected = doc.get("rol") === "vendedor" ? "Vendedor" : "Repartidor";
-    if (employees.size !== 1 || employees.docs[0].get("estado") !== true || employees.docs[0].get("cargo") !== expected) {
+    if (employees.size !== 1 || !employeeLinkMatches(doc.data(), employees.docs[0].data(), employees.docs[0].id, uid)) {
       fail("permission-denied", "Empleado activo no identificado de forma única.");
     }
     employeeId = employees.docs[0].id;
@@ -112,7 +112,12 @@ async function assignOrder(db, uid, input, {beforeCommit, token} = {}) {
     }
     const employee = await tx.get(db.doc(`empleado/${input.employeeId}`));
     const profile = employee.exists && validId(employee.get("usuario_id")) ? await tx.get(db.doc(`usuarios/${employee.get("usuario_id")}`)) : null;
-    if (employee.get("estado") !== true || employee.get("cargo") !== "Repartidor" || profile?.get("estado") !== true || profile.get("rol") !== "repartidor") fail("failed-precondition", "Repartidor no disponible.");
+    if (!driverAssignable(profile?.data(), employee.data(), employee.id, profile?.id)) {
+      fail("failed-precondition", "Repartidor no disponible: revisa su estado, vínculo y credencial.");
+    }
+    // El mismo UID no debe tener dos empleados: el repartidor no podría operar.
+    const linked = await tx.get(db.collection("empleado").where("usuario_id", "==", profile.id).limit(2));
+    if (linked.size !== 1 || linked.docs[0].id !== employee.id) fail("failed-precondition", "Vínculo de repartidor inconsistente.");
     const delivery = db.doc(`entregas/MULTI_${snap.id}`), stamp = Timestamp.now();
     const products = o.lineas.map((line) => ({id_producto: line.id_producto, nombre: line.nombre,
       presentacion: line.presentacion, cantidad: line.cantidad, unidad_medida: line.unidad_medida}));

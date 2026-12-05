@@ -96,7 +96,7 @@ void main() {
     });
   });
 
-  test('Por defecto el modo es Spark y se muestra su advertencia', () {
+  test('Por defecto el modo es Spark y conserva su diagnóstico interno', () {
     expect(FirebaseEnvironment.mode, ExecutionMode.spark);
     expect(FirebaseEnvironment.modeLabel, contains('Spark'));
     expect(FirebaseEnvironment.sparkDirectBlocked, isFalse);

@@ -22,6 +22,9 @@ if ($Mode -in @('Emulator', 'EmulatorTests')) {
 }
 $entrypoint = if ($Mode -eq 'Real') { 'lib/main.dart' } else { 'lib/main_demo.dart' }
 $flutterArgs = @('run', '-t', $entrypoint)
+if ($Mode -eq 'Real') {
+    $flutterArgs += @('--dart-define=PHARMALAB_DEPLOYMENT=render', '--dart-define=PHARMALAB_API_URL=https://pharmlab-api.onrender.com')
+}
 if ($Device) { $flutterArgs += @('-d', $Device) }
 & flutter @flutterArgs
 exit $LASTEXITCODE

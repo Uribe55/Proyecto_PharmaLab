@@ -154,36 +154,6 @@ class _PharmaLabAppState extends State<PharmaLabApp>
             final page = child ?? const SizedBox.shrink();
             return Column(
               children: [
-                if (service.isLoggedIn)
-                  Material(
-                    color: FirebaseEnvironment.sparkDirectBlocked
-                        ? AppColors.dangerBackground
-                        : FirebaseEnvironment.sparkDirectUnconfirmed
-                        ? const Color(0xFFFFF3D6)
-                        : AppColors.approvedBackground,
-                    child: SafeArea(
-                      bottom: false,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 7,
-                        ),
-                        child: SizedBox(
-                          width: double.infinity,
-                          child: Text(
-                            FirebaseEnvironment.modeLabel,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: FirebaseEnvironment.sparkDirectBlocked
-                                  ? AppColors.danger
-                                  : const Color.fromARGB(255, 13, 32, 68),
-                              fontSize: 12,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
                 if (service.isLoggedIn && service.isOfflineSession)
                   Material(
                     color: const Color(0xFFFFF3D6),

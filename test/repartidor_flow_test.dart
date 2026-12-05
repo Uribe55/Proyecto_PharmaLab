@@ -104,7 +104,7 @@ void main() {
     await tester.tap(find.text('Mis entregas').last);
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
-      find.text('PL-2026-0809'),
+      find.text('PL-2026-0809').hitTestable(),
       240,
       scrollable: find
           .byWidgetPredicate(
@@ -173,7 +173,7 @@ void main() {
     await _loginAs(tester, 'Carlos Mendoza');
 
     await tester.scrollUntilVisible(
-      find.text('PL-2026-0839'),
+      find.text('PL-2026-0839').hitTestable(),
       240,
       scrollable: find
           .byWidgetPredicate(

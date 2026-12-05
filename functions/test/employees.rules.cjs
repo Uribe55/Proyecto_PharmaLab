@@ -302,7 +302,7 @@ test('el empleado y el perfil deben apuntarse mutuamente', async () => {
   );
 });
 
-test('el administrador edita y desactiva replicando usuarios', async () => {
+test('el administrador edita, desactiva y reactiva replicando usuarios', async () => {
   await assertSucceeds(editEmployee());
   const admin = db('admin');
   const employee = await getDoc(doc(admin, 'empleado/EMP002'));
@@ -312,6 +312,11 @@ test('el administrador edita y desactiva replicando usuarios', async () => {
   assert.equal(user.data().estado, false);
   assert.equal(user.data().rol, 'repartidor');
   assert.equal(user.data().empleado_id, 'EMP002');
+  await assertSucceeds(editEmployee('admin', {
+    employee: {estado: true}, user: {estado: true},
+  }));
+  assert.equal((await getDoc(doc(admin, 'empleado/EMP002'))).data().estado, true);
+  assert.equal((await getDoc(doc(admin, 'usuarios/driver'))).data().estado, true);
 });
 
 test('solo el administrador edita empleados', async () => {
