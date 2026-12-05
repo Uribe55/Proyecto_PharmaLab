@@ -72,7 +72,7 @@ class _LoginScreenState extends State<LoginScreen> {
     final first = TextEditingController();
     final second = TextEditingController();
     final key = GlobalKey<FormState>();
-    final password = await showDialog<String>(
+    final route = DialogRoute<String>(
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => AlertDialog(
@@ -83,15 +83,24 @@ class _LoginScreenState extends State<LoginScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text('Define una contraseña personal de al menos 12 caracteres, con mayúscula, minúscula y número.'),
+                const Text(
+                  'Define una contraseña personal de al menos 12 caracteres, con mayúscula, minúscula y número.',
+                ),
                 TextFormField(
                   controller: first,
                   obscureText: true,
-                  decoration: const InputDecoration(labelText: 'Nueva contraseña'),
+                  decoration: const InputDecoration(
+                    labelText: 'Nueva contraseña',
+                  ),
                   validator: (value) {
                     final text = value ?? '';
-                    if (text == temporary || text.startsWith('PL-TMP!') || text.length < 12 || text.length > 128 ||
-                        !RegExp(r'[A-Z]').hasMatch(text) || !RegExp(r'[a-z]').hasMatch(text) || !RegExp(r'[0-9]').hasMatch(text)) {
+                    if (text == temporary ||
+                        text.startsWith('PL-TMP!') ||
+                        text.length < 12 ||
+                        text.length > 128 ||
+                        !RegExp(r'[A-Z]').hasMatch(text) ||
+                        !RegExp(r'[a-z]').hasMatch(text) ||
+                        !RegExp(r'[0-9]').hasMatch(text)) {
                       return 'Elige una contraseña nueva y segura.';
                     }
                     return null;
@@ -100,31 +109,48 @@ class _LoginScreenState extends State<LoginScreen> {
                 TextFormField(
                   controller: second,
                   obscureText: true,
-                  decoration: const InputDecoration(labelText: 'Repetir contraseña'),
-                  validator: (value) => value == first.text ? null : 'Las contraseñas no coinciden.',
+                  decoration: const InputDecoration(
+                    labelText: 'Repetir contraseña',
+                  ),
+                  validator: (value) => value == first.text
+                      ? null
+                      : 'Las contraseñas no coinciden.',
                 ),
               ],
             ),
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: const Text('Cancelar')),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cancelar'),
+          ),
           FilledButton(
             onPressed: () {
-              if (key.currentState!.validate()) Navigator.of(dialogContext).pop(first.text);
+              if (key.currentState!.validate()) {
+                Navigator.of(dialogContext).pop(first.text);
+              }
             },
             child: const Text('Cambiar contraseña'),
           ),
         ],
       ),
     );
+    final password = await Navigator.of(
+      context,
+      rootNavigator: true,
+    ).push(route);
+
+    await route.completed;
+
     first.dispose();
     second.dispose();
     String? message;
     try {
       if (password != null) {
         await EmployeeCredentialsApi.change(password);
-        message = 'Contraseña actualizada. Inicia sesión con la nueva contraseña.';
+        message =
+            'Contraseña actualizada. Inicia sesión con la nueva contraseña.';
       }
     } on StateError catch (error) {
       message = error.message;
@@ -135,7 +161,10 @@ class _LoginScreenState extends State<LoginScreen> {
     }
     if (!mounted) return;
     setState(() => _loading = false);
-    if (message != null) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    if (message != null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+    }
   }
 
   Future<void> _showDemoAccounts() async {
